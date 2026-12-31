@@ -639,6 +639,7 @@ function domHost(display, japanese = false, layout = {}, assets) {
 		let generation = 0;
 		let previousChoices = "";
 		let previousEntries = [];
+		let occupied;
 		let previousFocus = null;
 		const close = () => {
 			zoom?.remove();
@@ -723,11 +724,25 @@ function domHost(display, japanese = false, layout = {}, assets) {
 			"mousedown",
 			"touchstart",
 			"click",
-			"wheel",
-			"keyup",
-			"keypress"
+			"wheel"
 		]) root.addEventListener(type, stop);
+		const handedOff = /* @__PURE__ */ new Set();
+		root.onkeypress = (event) => {
+			if (!handedOff.has(event.code || event.key)) event.stopPropagation();
+		};
+		root.onkeyup = (event) => {
+			if (!handedOff.delete(event.code || event.key)) event.stopPropagation();
+		};
 		root.onkeydown = (event) => {
+			if (!active || !occupied || event.defaultPrevented) return;
+			const key = event.code || event.key;
+			if (event.repeat && handedOff.has(key)) return;
+			handedOff.delete(key);
+			const control = form.contains(event.target) || event.target instanceof HTMLButtonElement;
+			if (!control && !zoom && !composing && !event.isComposing && event.keyCode !== 229 && layout.claimKey?.(event) === false) {
+				handedOff.add(key);
+				return;
+			}
 			event.stopPropagation();
 			if (event.isComposing || composing || event.keyCode === 229 || event.repeat) {
 				if (event.key === "Enter") event.preventDefault();
@@ -737,7 +752,7 @@ function domHost(display, japanese = false, layout = {}, assets) {
 				if (event.key === "Escape") close();
 				return;
 			}
-			if (form.contains(event.target) || event.target instanceof HTMLButtonElement || !armed || !scene?.choices || layout.claimKey?.(event) === false) return;
+			if (control || !armed || !scene?.choices || event.altKey || event.ctrlKey || event.metaKey) return;
 			const choice = scene.choices[Number(event.key) - 1];
 			if (choice || !scene.choices.length && [" ", "Enter"].includes(event.key)) {
 				event.preventDefault();
@@ -745,22 +760,48 @@ function domHost(display, japanese = false, layout = {}, assets) {
 			}
 		};
 		const resize = () => {
-			if (!scene) return;
-			const rect = { ...layout.visible?.() ?? {
+			if (!active || !scene) return;
+			const width = root.parentElement?.clientWidth || 480;
+			const height = root.parentElement?.clientHeight || 360;
+			const visible = layout.visible?.() ?? {
 				x: 0,
 				y: 0,
-				width: root.parentElement?.clientWidth || 480,
-				height: root.parentElement?.clientHeight || 360
-			} };
-			if (scene.area !== "full") rect.height /= 2;
+				width,
+				height
+			};
+			const x = Math.max(0, visible.x);
+			const y = Math.max(0, visible.y);
+			const w = Math.min(width, visible.x + visible.width) - x;
+			const h = Math.min(height, visible.y + visible.height) - y;
+			if (![
+				visible.x,
+				visible.y,
+				visible.width,
+				visible.height
+			].every(Number.isFinite) || w <= 0 || h <= 0) {
+				root.style.display = "none";
+				if (occupied === null) return;
+				occupied = null;
+				layout.occupied?.(null);
+				return;
+			}
+			const rect = {
+				x,
+				y,
+				width: w,
+				height: scene.area === "full" ? h : h / 2
+			};
 			if (scene.area === "bottom") rect.y += rect.height;
+			if (occupied && occupied.x === x && occupied.y === rect.y && occupied.width === w && occupied.height === rect.height) return;
+			occupied = rect;
 			Object.assign(root.style, {
-				left: rect.x + "px",
+				display: "flex",
+				left: x + "px",
 				top: rect.y + "px",
-				width: rect.width + "px",
+				width: w + "px",
 				height: rect.height + "px"
 			});
-			layout.occupied?.(rect);
+			layout.occupied?.({ ...rect });
 		};
 		const off = layout.onResize?.(resize);
 		return {
@@ -774,6 +815,7 @@ function domHost(display, japanese = false, layout = {}, assets) {
 				const pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 16;
 				const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 				if (previousEntries.length > entries.length || !previousEntries.every((e, i) => same(e, entries[i]))) {
+					if (zoom) close();
 					log.replaceChildren();
 					previousEntries = [];
 				}
@@ -815,7 +857,8 @@ function domHost(display, japanese = false, layout = {}, assets) {
 				active = false;
 				off?.();
 				display.removeOverlay(root);
-				layout.occupied?.(null);
+				if (occupied) layout.occupied?.(null);
+				occupied = null;
 			}
 		};
 	}
@@ -1038,14 +1081,21 @@ var Conversation = class {
 		this.interaction.cancel();
 		this.render();
 	}
-	dispose() {
-		if (this.disposed) return;
-		this.disposed = true;
+	reset() {
 		this.hide();
 		this.clear();
 		this.model.speakers.clear();
-		this.listeners.clear();
+		this.input = void 0;
+		this.title = "";
+		this.background = "#f5f3f9";
+		this.lastNotificationError = "";
 		for (const binding of this.bindings.values()) binding.off();
+	}
+	dispose() {
+		if (this.disposed) return;
+		this.disposed = true;
+		this.reset();
+		this.listeners.clear();
 		this.group.views.delete(this.id);
 	}
 };
@@ -1055,7 +1105,8 @@ var symbolsKey = Symbol.for("@kubohiroya/turbowarp-named-values/symbols/v1");
 var lifecycle = [
 	"PROJECT_STOP_ALL",
 	"PROJECT_START",
-	"PROJECT_LOADED"
+	"PROJECT_LOADED",
+	"RUNTIME_DISPOSED"
 ];
 var text = (value) => String(value ?? "");
 var ChatUIExtension = class {
@@ -1079,10 +1130,13 @@ var ChatUIExtension = class {
 			for (const controller of this.waiting.values()) controller.abort();
 			this.waiting.clear();
 			this.callbacks.splice(0).forEach((off) => off());
-			for (const view of this.views.values()) if (view === this.api) {
+			for (const view of this.views.values()) if (view !== this.api) view.dispose();
+			else if (view.reset) view.reset();
+			else {
 				view.hide();
 				view.clear();
-			} else view.dispose();
+				view.setInput(false);
+			}
 			this.views.clear();
 			this.inputs = /* @__PURE__ */ new WeakMap();
 			this.selectedByThread = /* @__PURE__ */ new WeakMap();
@@ -1094,7 +1148,6 @@ var ChatUIExtension = class {
 			const off = vm?.off ?? vm?.removeListener;
 			for (const name of lifecycle) off?.call(vm, name, this.reset);
 			off?.call(vm, "AFTER_EXECUTE", this.prune);
-			off?.call(vm, "RUNTIME_DISPOSED", this.dispose);
 		};
 		const vm = scratch.vm?.runtime;
 		const display = scratch.renderer ?? vm?.renderer;
@@ -1107,7 +1160,6 @@ var ChatUIExtension = class {
 		this.host = host ?? (display?.addOverlay ? domHost(display, this.japanese, {}, resolveAsset) : {});
 		for (const name of lifecycle) vm?.on?.(name, this.reset);
 		vm?.on?.("AFTER_EXECUTE", this.prune);
-		vm?.on?.("RUNTIME_DISPOSED", this.dispose);
 	}
 	get japanese() {
 		return this.scratch.translate.language?.split("-")[0] === "ja";

@@ -63,6 +63,8 @@ export interface ChatView<EventSymbol = unknown> {
     onInput(fn: (text: string) => void): () => void;
     history(): readonly Entry[];
     clear(): void;
+    /** Drop project-owned state while retaining a reusable host-supplied view. */
+    reset?(): void;
     dispose(): void;
 }
 export type Area = 'full' | 'top' | 'bottom';

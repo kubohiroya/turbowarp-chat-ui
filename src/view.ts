@@ -164,14 +164,21 @@ export class Conversation implements ChatView {
     this.interaction.cancel();
     this.render();
   }
-  dispose() {
-    if (this.disposed) return;
-    this.disposed = true;
+  reset() {
     this.hide();
     this.clear();
     this.model.speakers.clear();
-    this.listeners.clear();
+    this.input = undefined;
+    this.title = '';
+    this.background = '#f5f3f9';
+    this.lastNotificationError = '';
     for (const binding of this.bindings.values()) binding.off();
+  }
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.reset();
+    this.listeners.clear();
     this.group.views.delete(this.id);
   }
 }

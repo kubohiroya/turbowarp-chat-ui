@@ -114,6 +114,13 @@ for (const enabled of [false, true]) {
   assert.deepEqual(labels, ['No']);
   assert.equal(texts.length, 3);
   assert.equal(runtime.threads.length, 0);
+  vm.clear();
+  assert.equal(vm.extensionManager.isExtensionLoaded(extension.getInfo().id),true);
+  extension.createView({VIEW: 'class'}, util);
+  extension.showView({VIEW: 'class', AREA: 'full'}, util);
+  assert.equal(scene.area,'full');
+  runtime.stopAll();
+  assert.equal(scene,undefined);
   extension.dispose();
   vm.quit();
   log('Chat UI overlapping input, choice isolation and stop passed with compiler enabled:', enabled);

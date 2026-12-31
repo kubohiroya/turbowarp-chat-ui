@@ -185,16 +185,23 @@ export class Conversation {
         this.interaction.cancel();
         this.render();
     }
+    reset() {
+        this.hide();
+        this.clear();
+        this.model.speakers.clear();
+        this.input = undefined;
+        this.title = '';
+        this.background = '#f5f3f9';
+        this.lastNotificationError = '';
+        for (const binding of this.bindings.values())
+            binding.off();
+    }
     dispose() {
         if (this.disposed)
             return;
         this.disposed = true;
-        this.hide();
-        this.clear();
-        this.model.speakers.clear();
+        this.reset();
         this.listeners.clear();
-        for (const binding of this.bindings.values())
-            binding.off();
         this.group.views.delete(this.id);
     }
 }

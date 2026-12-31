@@ -34,6 +34,10 @@ export function register(scratch: ScratchApi, display: Display, layout: Layout,
 
 単体版は読込済みのコスチュームの素材 ID を参照します。モジュール版ではホストの素材解決を使えます。PNG、JPEG、GIF、WebP の Base64 データ URL のみ表示します。図の代替文は必須です。外部 URL、HTML、任意の CSS は使えません。色は `#RRGGBB`、ルビ・太字は API の `runs` で指定します。イベントは Events と Named Values を接続してください。ステージ内で入力が重なる場合は Thread 実行ポートを使います。
 
+可視矩形をステージ内に収めてから上下に分割します。範囲が空または不正な場合は非表示にします。`occupied` は範囲の変更時に左上原点のステージ座標を通知し、解放時に `null` を通知します。録画側では録画領域の座標に変換してください。入力欄、IME、図版拡大を優先し、それ以外で `layout.claimKey` が `false` を返すと Guide や物理キーのリスナーに押下と解放を渡します。既にキャンセルされたキーでは会話を進めません。
+
+VM は `vm.clear()` 後も登録済みの拡張を再利用します。`RUNTIME_DISPOSED` では作品ごとの状態を破棄し、VM の購読は維持します。拡張の取り外しやホストの終了時に `extension.dispose()` を呼び出してください。 単一画面を注入する場合は、`ChatView.reset()` で話者、入力設定、イベントの宛先も破棄してください。
+
 ## ビルドと検証
 
 Node.js 26 と pnpm 11.28.8 で `pnpm install --frozen-lockfile` と `pnpm check` を実行します。下記はビルド後の追加試験です。ホスト側のパッケージへのパスを指定します。Plus Editor と配布 HTML、教材への結線は別途検証します。切り戻す場合は dispose して結線と固定版を戻してください。
@@ -41,6 +45,7 @@ Node.js 26 と pnpm 11.28.8 で `pnpm install --frozen-lockfile` と `pnpm check
 ```sh
 SCRATCH_VM_PATH=/path/to/scratch-vm LOADER_DIR=/path/to/turbowarp-extension-loader/dist/scratch-vm node tests/input.vm.mjs
 PLAYWRIGHT_PATH=/path/to/playwright node tests/renderer.browser.mjs
+PLAYWRIGHT_PATH=/path/to/playwright node tests/layout.browser.mjs
 ```
 
 ## 関連 Issue
