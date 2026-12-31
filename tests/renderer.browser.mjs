@@ -10,7 +10,7 @@ try {
   const requests = [], errors = [];
   page.on('request', req => requests.push(req.url()));
   page.on('pageerror', err => errors.push(err.message));
-  await page.setContent('<body style="margin:0;width:480px;height:360px;position:relative"></body>');
+  await page.setContent('<!doctype html><body style="margin:0;width:480px;height:360px;position:relative"></body>');
   await page.evaluate(() => {
     window.hats = [];
     window.Scratch = {
@@ -50,9 +50,13 @@ try {
     const el = document.activeElement;
     if (!(el instanceof HTMLInputElement)) throw Error('input missing');
     el.dispatchEvent(new CompositionEvent('compositionstart'));
-    el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true}));
+    if (!el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true,cancelable:true}))) {
+      throw Error('IME commit must not be cancelled');
+    }
     el.form.requestSubmit();
     el.dispatchEvent(new CompositionEvent('compositionend'));
+    el.form.requestSubmit();
+    el.dispatchEvent(new KeyboardEvent('keyup',{key:'Enter',bubbles:true}));
   });
   assert.equal(await page.evaluate(()=>window.hats.length),0);
   await page.keyboard.press('Enter');
@@ -63,6 +67,11 @@ try {
   });
   assert.deepEqual(await page.locator('section').boundingBox(),{x:0,y:180,width:480,height:180});
   assert.equal(await page.locator('img').count(),0);
+  // The standalone host has no explicit layout provider.
+  await page.evaluate(() => { document.body.style.height = '300px'; });
+  await page.waitForFunction(() => document.querySelector('section').offsetTop === 150);
+  assert.deepEqual(await page.locator('section').boundingBox(),{x:0,y:150,width:480,height:150});
+  await page.evaluate(() => { document.body.style.height = '360px'; });
   await page.evaluate(() => {
     const u = window.util;
     window.ui.showView({...window.base,AREA:'full'},u);

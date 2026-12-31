@@ -3,6 +3,7 @@
 // Description: Build offline dialogue screens with speakers, choices and text input.
 // By: Hiroya Kubo
 // License: MPL-2.0
+// Unsandboxed: required
 
 (function (Scratch) {
   'use strict';
@@ -632,6 +633,7 @@ function domHost(display, japanese = false, layout = {}, assets) {
 		root.append(header, log, typing, controls, form);
 		display.addOverlay(root, "scale");
 		let composing = false;
+		let confirming = false;
 		let zoom;
 		let scene;
 		let active = true;
@@ -709,10 +711,19 @@ function domHost(display, japanese = false, layout = {}, assets) {
 		input.addEventListener("compositionend", () => {
 			composing = false;
 		});
+		input.addEventListener("keydown", (event) => {
+			confirming = event.key === "Enter" && (composing || event.isComposing || event.keyCode === 229);
+		});
+		input.addEventListener("keyup", () => {
+			confirming = false;
+		});
+		input.addEventListener("blur", () => {
+			composing = confirming = false;
+		});
 		form.onsubmit = (event) => {
 			event.preventDefault();
 			const text = input.value;
-			if (!composing && text.trim() && scene?.input !== void 0) {
+			if (active && occupied && !zoom && !composing && !confirming && text.trim() && scene?.input !== void 0) {
 				input.value = "";
 				input.focus();
 				actions.submit(text);
@@ -744,7 +755,8 @@ function domHost(display, japanese = false, layout = {}, assets) {
 				return;
 			}
 			event.stopPropagation();
-			if (event.isComposing || composing || event.keyCode === 229 || event.repeat) {
+			if (event.isComposing || composing || event.keyCode === 229) return;
+			if (event.repeat) {
 				if (event.key === "Enter") event.preventDefault();
 				return;
 			}
@@ -804,6 +816,8 @@ function domHost(display, japanese = false, layout = {}, assets) {
 			layout.occupied?.({ ...rect });
 		};
 		const off = layout.onResize?.(resize);
+		const observer = !layout.onResize && typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : void 0;
+		if (root.parentElement) observer?.observe(root.parentElement);
 		return {
 			render(next) {
 				scene = next;
@@ -824,7 +838,10 @@ function domHost(display, japanese = false, layout = {}, assets) {
 				typing.textContent = scene.typing.length ? scene.typing.join(", ") + (japanese ? " が入力中…" : " typing…") : "";
 				const enabled = scene.input !== void 0;
 				form.style.display = enabled ? "flex" : "none";
-				if (!enabled) input.value = "";
+				if (!enabled) {
+					input.value = "";
+					composing = confirming = false;
+				}
 				input.placeholder = scene.input ?? "";
 				const items = scene.choices;
 				const key = JSON.stringify(items) ?? "";
@@ -840,7 +857,7 @@ function domHost(display, japanese = false, layout = {}, assets) {
 						}]).forEach(({ id, label }, i) => {
 							const el = button((id ? i + 1 + ". " : "") + label);
 							el.onclick = () => {
-								if (armed && generation === token) actions.advance(id);
+								if (active && occupied && !zoom && armed && generation === token) actions.advance(id);
 							};
 							controls.append(el);
 						});
@@ -855,6 +872,7 @@ function domHost(display, japanese = false, layout = {}, assets) {
 			},
 			dispose() {
 				active = false;
+				observer?.disconnect();
 				off?.();
 				display.removeOverlay(root);
 				if (occupied) layout.occupied?.(null);
