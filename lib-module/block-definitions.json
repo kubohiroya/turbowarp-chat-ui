@@ -6,7 +6,480 @@
             "blockType": "BOOLEAN",
             "text": "Chat UI API connected?",
             "description": "Checks whether the host supplied an API provider to this instance.",
+            "arguments": {},
+            "ja": "会話画面 API に接続している"
+        },
+        {
+            "opcode": "createView",
+            "blockType": "COMMAND",
+            "text": "create view [VIEW]",
+            "ja": "会話画面 [VIEW] を作る",
+            "arguments": {
+                "VIEW": {
+                    "type": "STRING",
+                    "defaultValue": "class"
+                }
+            }
+        },
+        {
+            "opcode": "showView",
+            "blockType": "COMMAND",
+            "text": "show [VIEW] in [AREA]",
+            "ja": "[VIEW] を [AREA] に表示する",
+            "arguments": {
+                "VIEW": {
+                    "type": "STRING",
+                    "defaultValue": "class"
+                },
+                "AREA": {
+                    "type": "STRING",
+                    "menu": "AREA"
+                }
+            }
+        },
+        {
+            "opcode": "hideView",
+            "blockType": "COMMAND",
+            "text": "hide [VIEW]",
+            "ja": "[VIEW] を隠す",
+            "arguments": {
+                "VIEW": {
+                    "type": "STRING",
+                    "defaultValue": "class"
+                }
+            }
+        },
+        {
+            "opcode": "setTitle",
+            "blockType": "COMMAND",
+            "text": "set [VIEW] title to [TEXT]",
+            "ja": "[VIEW] の題名を [TEXT] にする",
+            "arguments": {
+                "VIEW": {
+                    "type": "STRING",
+                    "defaultValue": "class"
+                },
+                "TEXT": {
+                    "type": "STRING",
+                    "defaultValue": "Hello!"
+                }
+            }
+        },
+        {
+            "opcode": "setBackground",
+            "blockType": "COMMAND",
+            "text": "set [VIEW] background to [COLOR]",
+            "ja": "[VIEW] の背景を [COLOR] にする",
+            "arguments": {
+                "VIEW": {
+                    "type": "STRING",
+                    "defaultValue": "class"
+                },
+                "COLOR": {
+                    "type": "STRING",
+                    "defaultValue": "#634599"
+                }
+            }
+        },
+        {
+            "opcode": "setSpeaker",
+            "blockType": "COMMAND",
+            "text": "in [VIEW] place [SPEAKER] as [NAME] on [SIDE]",
+            "ja": "[VIEW] で [SPEAKER] を [NAME] として [SIDE] に置く",
+            "arguments": {
+                "VIEW": {
+                    "type": "STRING",
+                    "defaultValue": "class"
+                },
+                "SPEAKER": {
+                    "type": "STRING",
+                    "defaultValue": "t"
+                },
+                "NAME": {
+                    "type": "STRING",
+                    "defaultValue": "Teacher"
+                },
+                "SIDE": {
+                    "type": "STRING",
+                    "menu": "SIDE"
+                }
+            }
+        },
+        {
+            "opcode": "setPortrait",
+            "blockType": "COMMAND",
+            "text": "in [VIEW] set [SPEAKER] portrait to [ASSET]",
+            "ja": "[VIEW] で [SPEAKER] の表情を [ASSET] にする",
+            "arguments": {
+                "VIEW": {
+                    "type": "STRING",
+                    "defaultValue": "class"
+                },
+                "SPEAKER": {
+                    "type": "STRING",
+                    "defaultValue": "t"
+                },
+                "ASSET": {
+                    "type": "STRING",
+                    "defaultValue": "figure"
+                }
+            }
+        },
+        {
+            "opcode": "setColor",
+            "blockType": "COMMAND",
+            "text": "in [VIEW] set [SPEAKER] color to [COLOR]",
+            "ja": "[VIEW] で [SPEAKER] の色を [COLOR] にする",
+            "arguments": {
+                "VIEW": {
+                    "type": "STRING",
+                    "defaultValue": "class"
+                },
+                "SPEAKER": {
+                    "type": "STRING",
+                    "defaultValue": "t"
+                },
+                "COLOR": {
+                    "type": "STRING",
+                    "defaultValue": "#634599"
+                }
+            }
+        },
+        {
+            "opcode": "say",
+            "blockType": "COMMAND",
+            "text": "in [VIEW] [SPEAKER] says [TEXT]",
+            "ja": "[VIEW] で [SPEAKER] が [TEXT] と発言する",
+            "arguments": {
+                "VIEW": {
+                    "type": "STRING",
+                    "defaultValue": "class"
+                },
+                "SPEAKER": {
+                    "type": "STRING",
+                    "defaultValue": "t"
+                },
+                "TEXT": {
+                    "type": "STRING",
+                    "defaultValue": "Hello!"
+                }
+            }
+        },
+        {
+            "opcode": "sayAndWait",
+            "blockType": "COMMAND",
+            "text": "in [VIEW] [SPEAKER] says [TEXT] and waits",
+            "ja": "[VIEW] で [SPEAKER] が [TEXT] と発言して待つ",
+            "arguments": {
+                "VIEW": {
+                    "type": "STRING",
+                    "defaultValue": "class"
+                },
+                "SPEAKER": {
+                    "type": "STRING",
+                    "defaultValue": "t"
+                },
+                "TEXT": {
+                    "type": "STRING",
+                    "defaultValue": "Hello!"
+                }
+            }
+        },
+        {
+            "opcode": "appendById",
+            "blockType": "COMMAND",
+            "text": "in [VIEW] [SPEAKER] says [TEXT] with ID [ID]",
+            "ja": "[VIEW] で [SPEAKER] の発言 [TEXT] を ID [ID] で追加する",
+            "arguments": {
+                "VIEW": {
+                    "type": "STRING",
+                    "defaultValue": "class"
+                },
+                "SPEAKER": {
+                    "type": "STRING",
+                    "defaultValue": "t"
+                },
+                "TEXT": {
+                    "type": "STRING",
+                    "defaultValue": "Hello!"
+                },
+                "ID": {
+                    "type": "STRING",
+                    "defaultValue": "post1"
+                }
+            }
+        },
+        {
+            "opcode": "postFigure",
+            "blockType": "COMMAND",
+            "text": "in [VIEW] [SPEAKER] posts [ASSET] with alt text [ALT]",
+            "ja": "[VIEW] で [SPEAKER] が図 [ASSET] を説明 [ALT] 付きで投稿する",
+            "arguments": {
+                "VIEW": {
+                    "type": "STRING",
+                    "defaultValue": "class"
+                },
+                "SPEAKER": {
+                    "type": "STRING",
+                    "defaultValue": "t"
+                },
+                "ASSET": {
+                    "type": "STRING",
+                    "defaultValue": "figure"
+                },
+                "ALT": {
+                    "type": "STRING",
+                    "defaultValue": "Diagram"
+                }
+            }
+        },
+        {
+            "opcode": "divider",
+            "blockType": "COMMAND",
+            "text": "in [VIEW] insert divider [TEXT]",
+            "ja": "[VIEW] に区切り [TEXT] を入れる",
+            "arguments": {
+                "VIEW": {
+                    "type": "STRING",
+                    "defaultValue": "class"
+                },
+                "TEXT": {
+                    "type": "STRING",
+                    "defaultValue": "Hello!"
+                }
+            }
+        },
+        {
+            "opcode": "typing",
+            "blockType": "COMMAND",
+            "text": "in [VIEW] set [SPEAKER] typing [STATE]",
+            "ja": "[VIEW] で [SPEAKER] の入力中表示を [STATE] にする",
+            "arguments": {
+                "VIEW": {
+                    "type": "STRING",
+                    "defaultValue": "class"
+                },
+                "SPEAKER": {
+                    "type": "STRING",
+                    "defaultValue": "t"
+                },
+                "STATE": {
+                    "type": "STRING",
+                    "menu": "STATE"
+                }
+            }
+        },
+        {
+            "opcode": "choose",
+            "blockType": "COMMAND",
+            "text": "in [VIEW] wait for [FIRST] or [SECOND]",
+            "ja": "[VIEW] で [FIRST] か [SECOND] を選ぶまで待つ",
+            "arguments": {
+                "VIEW": {
+                    "type": "STRING",
+                    "defaultValue": "class"
+                },
+                "FIRST": {
+                    "type": "STRING",
+                    "defaultValue": "Yes"
+                },
+                "SECOND": {
+                    "type": "STRING",
+                    "defaultValue": "No"
+                }
+            }
+        },
+        {
+            "opcode": "selected",
+            "blockType": "REPORTER",
+            "text": "selected [PART]",
+            "ja": "選んだ [PART]",
+            "arguments": {
+                "PART": {
+                    "type": "STRING",
+                    "menu": "PART"
+                }
+            }
+        },
+        {
+            "opcode": "setInput",
+            "blockType": "COMMAND",
+            "text": "in [VIEW] set input [STATE] with hint [TEXT]",
+            "ja": "[VIEW] の入力欄を [STATE] にしヒントを [TEXT] にする",
+            "arguments": {
+                "VIEW": {
+                    "type": "STRING",
+                    "defaultValue": "class"
+                },
+                "STATE": {
+                    "type": "STRING",
+                    "menu": "STATE"
+                },
+                "TEXT": {
+                    "type": "STRING",
+                    "defaultValue": "Hello!"
+                }
+            }
+        },
+        {
+            "opcode": "whenInput",
+            "blockType": "EVENT",
+            "text": "when text submitted",
+            "ja": "会話画面で文章が入力されたとき",
+            "arguments": {}
+        },
+        {
+            "opcode": "inputText",
+            "blockType": "REPORTER",
+            "text": "submitted text",
+            "ja": "入力文",
+            "arguments": {}
+        },
+        {
+            "opcode": "inputView",
+            "blockType": "REPORTER",
+            "text": "submitted view ID",
+            "ja": "入力した画面 ID",
+            "arguments": {}
+        },
+        {
+            "opcode": "count",
+            "blockType": "REPORTER",
+            "text": "line count in [VIEW]",
+            "ja": "[VIEW] の発言数",
+            "arguments": {
+                "VIEW": {
+                    "type": "STRING",
+                    "defaultValue": "class"
+                }
+            }
+        },
+        {
+            "opcode": "lineField",
+            "blockType": "REPORTER",
+            "text": "in [VIEW] [FIELD] of line [INDEX]",
+            "ja": "[VIEW] の [INDEX] 番目の発言の [FIELD]",
+            "arguments": {
+                "VIEW": {
+                    "type": "STRING",
+                    "defaultValue": "class"
+                },
+                "FIELD": {
+                    "type": "STRING",
+                    "menu": "FIELD"
+                },
+                "INDEX": {
+                    "type": "NUMBER",
+                    "defaultValue": 1
+                }
+            }
+        },
+        {
+            "opcode": "history",
+            "blockType": "REPORTER",
+            "text": "history JSON of [VIEW]",
+            "ja": "[VIEW] の履歴 JSON",
+            "arguments": {
+                "VIEW": {
+                    "type": "STRING",
+                    "defaultValue": "class"
+                }
+            }
+        },
+        {
+            "opcode": "clear",
+            "blockType": "COMMAND",
+            "text": "clear [VIEW]",
+            "ja": "[VIEW] を消去する",
+            "arguments": {
+                "VIEW": {
+                    "type": "STRING",
+                    "defaultValue": "class"
+                }
+            }
+        },
+        {
+            "opcode": "bindViewEvent",
+            "blockType": "COMMAND",
+            "text": "in [VIEW] emit [EVENT] on [KIND]",
+            "ja": "[VIEW] の [KIND] 時にイベント [EVENT] を送る",
+            "arguments": {
+                "VIEW": {
+                    "type": "STRING",
+                    "defaultValue": "class"
+                },
+                "EVENT": {
+                    "type": "STRING",
+                    "menu": "events"
+                },
+                "KIND": {
+                    "type": "STRING",
+                    "menu": "KIND"
+                }
+            }
+        },
+        {
+            "opcode": "lastError",
+            "blockType": "REPORTER",
+            "text": "last view error",
+            "ja": "会話画面の直前のエラー",
             "arguments": {}
         }
-    ]
+    ],
+    "menus": {
+        "AREA": {
+            "items": [
+                "full",
+                "top",
+                "bottom"
+            ],
+            "acceptReporters": true
+        },
+        "SIDE": {
+            "items": [
+                "left",
+                "right"
+            ],
+            "acceptReporters": true
+        },
+        "STATE": {
+            "items": [
+                "on",
+                "off"
+            ],
+            "acceptReporters": true
+        },
+        "KIND": {
+            "items": [
+                "input",
+                "choice",
+                "continue"
+            ],
+            "acceptReporters": true
+        },
+        "PART": {
+            "items": [
+                "index",
+                "label",
+                "id"
+            ],
+            "acceptReporters": true
+        },
+        "FIELD": {
+            "items": [
+                "text",
+                "speakerId",
+                "name",
+                "id",
+                "asset",
+                "alt",
+                "caption"
+            ],
+            "acceptReporters": true
+        },
+        "events": {
+            "items": "eventMenu",
+            "acceptReporters": true
+        }
+    }
 }

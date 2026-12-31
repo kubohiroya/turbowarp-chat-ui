@@ -65,3 +65,42 @@ export interface ChatView<EventSymbol = unknown> {
     clear(): void;
     dispose(): void;
 }
+export type Area = 'full' | 'top' | 'bottom';
+export type Action = 'input' | 'choice' | 'continue';
+export type Rect = {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+};
+export type Scene = {
+    area: Area;
+    title: string;
+    background: string;
+    entries: readonly Entry[];
+    typing: readonly string[];
+    input: string | undefined;
+    choices: readonly Choice[] | undefined;
+};
+export type Actions = {
+    submit(text: string): void;
+    advance(choiceId?: string): void;
+};
+export interface Surface {
+    render(scene: Scene): void;
+    dispose(): void;
+}
+export interface EventSource {
+    bind(source: object, event: unknown): Result<() => void>;
+    tryEmit(source: object, data: unknown): {
+        accepted: number;
+        full: number;
+        unavailable: number;
+    };
+}
+export interface ChatHost {
+    mount?(actions: Actions): Surface | undefined;
+    resolveAsset?(id: string): string | undefined;
+    events?(): EventSource | undefined;
+    report?(code: string): void;
+}

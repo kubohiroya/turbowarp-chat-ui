@@ -1,0 +1,211 @@
+import type {Actions, ChatHost, Entry, Rect, Scene, Surface} from './api.js';
+import {image} from './model.js';
+
+export interface Display {
+  addOverlay(node: HTMLElement, mode: 'scale'): unknown;
+  removeOverlay(node: HTMLElement): void;
+}
+export interface Layout {
+  visible?(): Rect;
+  occupied?(rect: Rect | null): void;
+  onResize?(refresh: () => void): () => void;
+  claimKey?(event: KeyboardEvent): boolean;
+}
+
+export function domHost(display: Display, japanese = false, layout: Layout = {},
+  assets?: (id: string) => string | undefined): ChatHost {
+  const host: ChatHost = {
+    resolveAsset: id => assets?.(id),
+    mount: actions => typeof document === 'undefined' ? undefined : mount(actions)
+  };
+  return host;
+
+  function mount(actions: Actions): Surface {
+    function node<K extends keyof HTMLElementTagNameMap>(tag: K, css: string, text = '') {
+      const el = document.createElement(tag);
+      el.style.cssText = css;
+      el.textContent = text;
+      return el;
+    }
+    const root = node('section', 'position:absolute;display:flex;flex-direction:column;isolation:isolate;overflow:hidden;pointer-events:auto;color:#28253a;font:14px/1.45 system-ui,sans-serif;overflow-wrap:anywhere');
+    root.tabIndex = -1;
+    const header = node('header', 'background:#3a3153;color:white;font-weight:700;padding:6px 14px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;flex:none');
+    const log = node('div', 'flex:1;overflow:auto;overscroll-behavior:contain;padding:10px 14px;min-height:0;user-select:text');
+    log.setAttribute('role', 'log');
+    const typing = node('div', 'font-size:12px;color:#66587a;background:white;text-align:center');
+    const controls = node('div', 'display:flex;flex:none;gap:8px;padding:6px 12px;background:#fff;overflow:auto');
+    const form = node('form', 'display:flex;gap:8px;padding:6px 12px;background:#fff;border-top:1px solid #eee7f2');
+    const input = node('input', 'flex:1;min-width:0;border:1px solid #d2cbe0;border-radius:8px;padding:6px 10px;font:inherit;color:inherit');
+    const submit = japanese ? '送信' : 'Send';
+    input.setAttribute('aria-label', japanese ? '入力文' : 'Message');
+    input.autocomplete = 'off';
+    const button = (text: string) => node('button', 'flex:1;cursor:pointer;border:0;border-radius:8px;padding:6px 12px;font:inherit;font-weight:600;background:#6945a7;color:white', text);
+    const send = button(submit);
+    send.style.flex = 'none';
+    form.append(input, send);
+    root.append(header, log, typing, controls, form);
+    display.addOverlay(root, 'scale');
+    let composing = false;
+    let zoom: HTMLButtonElement | undefined;
+    let scene: Scene | undefined;
+    let active = true;
+    let armed = false;
+    let generation = 0;
+    let previousChoices = '';
+    let previousEntries: readonly Entry[] = [];
+    let previousFocus: Element | null = null;
+    const close = () => {
+      zoom?.remove();
+      zoom = undefined;
+      if (previousFocus instanceof HTMLElement && root.contains(previousFocus)) previousFocus.focus();
+    };
+    function row(entry: Entry) {
+      if (entry.kind === 'divider') return node('div', 'text-align:center;margin:8px;color:#655d73;font-size:12px', entry.text);
+      const {line, speaker} = entry;
+      const right = speaker.side === 'right';
+      const wrap = node('div', 'display:flex;gap:8px;margin-bottom:10px;flex-direction:' + (right ? 'row-reverse' : 'row'));
+      const portrait = speaker.portrait && image(host, speaker.portrait);
+      const avatar = node('div', 'width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:bold;color:white;background:#645296;overflow:hidden');
+      avatar.style.backgroundColor = speaker.color ?? (right ? '#386f74' : '#645296');
+      if (portrait) {
+        const img = node('img','width:100%;height:100%;object-fit:cover');
+        img.alt = '';
+        img.src = portrait;
+        avatar.append(img);
+      } else avatar.textContent = [...speaker.name][0] ?? '';
+      const column = node('div', 'max-width:78%;min-width:0');
+      const name = node('div', 'font-size:11px;font-weight:600;margin-bottom:3px;text-align:' + speaker.side, speaker.name);
+      name.style.color = speaker.color ?? '#514760';
+      const bubble = node('div', 'white-space:pre-wrap;padding:8px 11px;box-shadow:0 1px 3px #28164a12');
+      bubble.style.backgroundColor = right ? '#d3f1e9' : '#fff';
+      bubble.style.borderRadius = right ? '13px 3px 13px 13px' : '3px 13px 13px 13px';
+      if (!line.runs?.length) bubble.textContent = line.text;
+      for (const run of line.runs ?? []) {
+        if (run.type === 'ruby') {
+          const ruby = node('ruby', '', run.base);
+          ruby.append(node('rt', '', run.reading));
+          bubble.append(ruby);
+        } else {
+          const span = node(run.bold ? 'strong' : 'span', '', run.text);
+          if (run.color) span.style.color = run.color;
+          bubble.append(span);
+        }
+      }
+      if (line.figure) {
+        const src = image(host, line.figure.asset);
+        if (src) {
+          const thumb = node('button','display:block;cursor:zoom-in;border:0;padding:0;background:transparent;max-width:100%');
+          const img = node('img','display:block;max-height:120px;max-width:100%;object-fit:contain;border-radius:5px');
+          img.alt = line.figure.alt;
+          img.src = src;
+          thumb.append(img);
+          thumb.onclick = () => {
+            previousFocus = thumb;
+            zoom = node('button','position:absolute;inset:0;background:#201834eb;cursor:zoom-out;border:0');
+            zoom.setAttribute('aria-label', japanese ? '図を閉じる' : 'Close figure');
+            const enlarged = img.cloneNode() as HTMLImageElement;
+            enlarged.style.cssText = 'max-height:100%;max-width:100%;object-fit:contain';
+            zoom.append(enlarged);
+            zoom.onclick = close;
+            root.append(zoom);
+            zoom.focus();
+          };
+          bubble.append(thumb);
+        } else bubble.append(node('div','',line.figure.alt));
+        if (line.figure.caption) bubble.append(node('small','display:block',line.figure.caption));
+      }
+      column.append(name, bubble);
+      wrap.append(avatar, column);
+      return wrap;
+    }
+    input.addEventListener('compositionstart', () => { composing = true; });
+    input.addEventListener('compositionend', () => { composing = false; });
+    form.onsubmit = event => {
+      event.preventDefault();
+      const text = input.value;
+      if (!composing && text.trim() && scene?.input !== undefined) {
+        input.value = '';
+        input.focus();
+        actions.submit(text);
+      }
+    };
+    const stop = (event: Event) => event.stopPropagation();
+    for (const type of ['pointerdown','mousedown','touchstart','click','wheel','keyup','keypress']) root.addEventListener(type, stop);
+    root.onkeydown = event => {
+      event.stopPropagation();
+      if (event.isComposing || composing || event.keyCode === 229 || event.repeat) {
+        if (event.key === 'Enter') event.preventDefault();
+        return;
+      }
+      if (zoom) {
+        if (event.key === 'Escape') close();
+        return;
+      }
+      if (form.contains(event.target as Node) || event.target instanceof HTMLButtonElement ||
+        !armed || !scene?.choices || layout.claimKey?.(event) === false) return;
+      const choice = scene.choices[Number(event.key) - 1];
+      if (choice || (!scene.choices.length && [' ', 'Enter'].includes(event.key))) {
+        event.preventDefault();
+        actions.advance(choice?.id);
+      }
+    };
+    const resize = () => {
+      if (!scene) return;
+      const rect = {...(layout.visible?.() ?? {x:0,y:0,width:root.parentElement?.clientWidth || 480,height:root.parentElement?.clientHeight || 360})};
+      if (scene.area !== 'full') rect.height /= 2;
+      if (scene.area === 'bottom') rect.y += rect.height;
+      Object.assign(root.style, {left:rect.x+'px', top:rect.y+'px', width:rect.width+'px', height:rect.height+'px'});
+      layout.occupied?.(rect);
+    };
+    const off = layout.onResize?.(resize);
+    return {
+      render(next) {
+        scene = next;
+        resize();
+        root.style.backgroundColor = scene.background;
+        header.textContent = scene.title;
+        header.hidden = !scene.title;
+        const entries = scene.entries;
+        const pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 16;
+        const same = (a: Entry, b?: Entry) => JSON.stringify(a) === JSON.stringify(b);
+        if (previousEntries.length > entries.length || !previousEntries.every((e,i) => same(e,entries[i]))) {
+          log.replaceChildren();
+          previousEntries = [];
+        }
+        for (const entry of entries.slice(previousEntries.length)) log.append(row(entry));
+        previousEntries = entries;
+        typing.textContent = scene.typing.length ? scene.typing.join(', ') + (japanese ? ' が入力中…' : ' typing…') : '';
+        const enabled = scene.input !== undefined;
+        form.style.display = enabled ? 'flex' : 'none';
+        if (!enabled) input.value = '';
+        input.placeholder = scene.input ?? '';
+        const items = scene.choices;
+        const key = JSON.stringify(items) ?? '';
+        if (key !== previousChoices) {
+          previousChoices = key;
+          controls.replaceChildren();
+          armed = false;
+          const token = ++generation;
+          if (items) {
+            const choices = items.length ? items : [{id: undefined, label: japanese ? '次へ' : 'Continue'}];
+            choices.forEach(({id,label},i) => {
+              const el = button((id ? (i+1) + '. ' : '') + label);
+              el.onclick = () => { if (armed && generation === token) actions.advance(id); };
+              controls.append(el);
+            });
+            if (!zoom && !form.contains(document.activeElement)) root.focus({preventScroll:true});
+            requestAnimationFrame(() => { if (active && generation === token) armed = true; });
+          }
+        }
+        controls.style.display = items ? 'flex' : 'none';
+        if (pinned) log.scrollTop = log.scrollHeight;
+      },
+      dispose() {
+        active = false;
+        off?.();
+        display.removeOverlay(root);
+        layout.occupied?.(null);
+      }
+    };
+  }
+}

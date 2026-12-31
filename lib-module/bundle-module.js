@@ -7,6 +7,8 @@ export const bundleModuleMetadata = Object.freeze({
     unsandboxed: extensionConfig.unsandboxed ? 'required' : 'not-needed'
 });
 /** The host owns the provider and registers the extension explicitly. */
-export function createExtension(scratch, api) {
-    return new ChatUIExtension(scratch, api);
+export function createExtension(scratch, api, host) {
+    return new ChatUIExtension(scratch, api, host);
 }
+export { domHost } from './renderer.js';
+export { createChatView, disposeViews, viewCapability } from './view.js';
