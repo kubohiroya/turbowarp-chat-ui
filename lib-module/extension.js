@@ -7,15 +7,6 @@ const eventsKey = Symbol.for('@kubohiroya/turbowarp-events/events/v1');
 const symbolsKey = Symbol.for('@kubohiroya/turbowarp-named-values/symbols/v1');
 const lifecycle = ['PROJECT_STOP_ALL', 'PROJECT_START', 'PROJECT_LOADED'];
 const text = (value) => String(value ?? '');
-// Keep literal IDs, including remote participant IDs, separate from project symbols.
-function id(raw) {
-    if (raw && typeof raw === 'object') {
-        const key = Reflect.get(raw, '$symbol');
-        return valid(key) ? '@symbol:' + key : '';
-    }
-    const value = text(raw);
-    return value.startsWith('@') ? '@' + value : value;
-}
 export class ChatUIExtension {
     constructor(scratch, api, host) {
         this.scratch = scratch;
@@ -92,8 +83,31 @@ export class ChatUIExtension {
         }
         return symbols;
     }
+    // Resolve script values only. Menu syntax such as "id:name" is also a valid external ID.
+    id(raw) {
+        const object = typeof raw === 'object' && raw !== null;
+        if (object || (typeof raw === 'string' && raw.startsWith('{'))) {
+            const symbols = this.symbols();
+            const found = symbols?.resolve?.(raw);
+            if (symbols && found) {
+                const value = symbols.valueOf(found.id);
+                if (object || raw === value)
+                    return found.kind === 'symbol' && found.use === 'general' ? value : '';
+            }
+            // Retain object references from hosts without a symbol provider.
+            if (object) {
+                const key = Reflect.get(raw, '$symbol');
+                return valid(key) ? '@symbol:' + key : '';
+            }
+        }
+        const value = text(raw);
+        return value.startsWith('@') ? '@' + value : value;
+    }
     eventMenu() {
-        const items = this.symbols()?.menuItems?.(this.scratch.vm?.editingTarget?.id, 'event');
+        const symbols = this.symbols();
+        const vm = this.scratch.vm;
+        const target = vm?.editingTarget ?? vm?.runtime.getEditingTarget?.();
+        const items = target && symbols?.menuItems?.(target.id, 'event');
         return items?.length ? items : [{ text: this.japanese ? 'イベントなし' : '(no events)', value: '' }];
     }
     getInfo() {
@@ -127,7 +141,7 @@ export class ChatUIExtension {
     }
     lastError(_, u) { return this.errors.get(u.thread) ?? ''; }
     view(a, u) {
-        const view = this.views.get(id(a.VIEW));
+        const view = this.views.get(this.id(a.VIEW));
         this.result(u.thread, view ? ok(view) : fail('UNKNOWN_VIEW'));
         return view;
     }
@@ -160,7 +174,7 @@ export class ChatUIExtension {
             runtime.startHats?.(opcode)?.forEach(attach);
     }
     createView(a, { thread }) {
-        const key = id(a.VIEW);
+        const key = this.id(a.VIEW);
         if (!valid(key))
             return this.result(thread, fail('INVALID_VIEW'));
         if (!this.views.has(key)) {
@@ -188,28 +202,28 @@ export class ChatUIExtension {
     setTitle(a, u) { this.apply(a, u, v => v.configure({ title: text(a.TEXT) })); }
     setBackground(a, u) { this.apply(a, u, v => v.configure({ background: text(a.COLOR) })); }
     setSpeaker(a, u) {
-        this.apply(a, u, v => v.setSpeaker({ id: id(a.SPEAKER), name: text(a.NAME), side: a.SIDE }));
+        this.apply(a, u, v => v.setSpeaker({ id: this.id(a.SPEAKER), name: text(a.NAME), side: a.SIDE }));
     }
     style(a, u, values) {
         this.apply(a, u, v => {
-            const speaker = v.getSpeaker?.(id(a.SPEAKER));
+            const speaker = v.getSpeaker?.(this.id(a.SPEAKER));
             return speaker ? v.setSpeaker({ ...speaker, ...values }) : fail('UNKNOWN_SPEAKER');
         });
     }
     setPortrait(a, u) { this.style(a, u, { portrait: text(a.ASSET) }); }
     setColor(a, u) { this.style(a, u, { color: text(a.COLOR) }); }
     post(v, a, figure = false) {
-        const line = { speakerId: id(a.SPEAKER), text: text(a.TEXT),
+        const line = { speakerId: this.id(a.SPEAKER), text: text(a.TEXT),
             ...(figure && { figure: { asset: text(a.ASSET), alt: text(a.ALT) } }) };
         return v.say?.(line) ?? v.append({ ...line, id: 'auto-' + ++this.nextId });
     }
     say(a, u) { this.apply(a, u, v => this.post(v, a)); }
     postFigure(a, u) { this.apply(a, u, v => this.post(v, a, true)); }
     appendById(a, u) {
-        this.apply(a, u, v => v.append({ id: id(a.ID), speakerId: id(a.SPEAKER), text: text(a.TEXT) }));
+        this.apply(a, u, v => v.append({ id: this.id(a.ID), speakerId: this.id(a.SPEAKER), text: text(a.TEXT) }));
     }
     divider(a, u) { this.apply(a, u, v => v.divider(text(a.TEXT))); }
-    typing(a, u) { this.apply(a, u, v => v.typing(id(a.SPEAKER), a.STATE === 'on')); }
+    typing(a, u) { this.apply(a, u, v => v.typing(this.id(a.SPEAKER), a.STATE === 'on')); }
     setInput(a, u) { this.apply(a, u, v => v.setInput(a.STATE === 'on', text(a.TEXT))); }
     inputText(_, u) { return this.inputs.get(u.thread)?.text ?? ''; }
     inputView(_, u) { return this.inputs.get(u.thread)?.view ?? ''; }

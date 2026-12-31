@@ -13,6 +13,8 @@ Build offline conversations with speakers, figures, choices and text input. This
 3. Enable input and read the submitted view ID and text in the input hat. The project decides what to display or send. With project chat, send only on input and append only confirmed posts by post ID. Events also require an explicit binding.
 4. Switching views cancels the wait and retains the last 500 entries including dividers. Line numbers exclude dividers. A repeated ID with identical content is a no-op. Changed content returns `ID_CONFLICT`. Stop, restart and project load discard the state. Nothing is automatically saved to SB3.
 
+View, speaker and line IDs accept general symbols from [Named Values](https://github.com/kubohiroya/turbowarp-named-values). A saved symbol value stays valid across renames. Plain IDs such as `teacher` or `teacher:Sam` stay distinct from the symbol with ID `teacher`. If external IDs could exactly match a serialized symbol value, prefix them consistently with `participant/` in both speaker and line blocks. The event menu lists event symbols for the edited target.
+
 ## Host integration
 
 Imports are side effect free. Create one host per runtime. Showing without a display returns `UNAVAILABLE`. Pass a host-managed single [ChatView](src/api.ts) as argument two or a multi-view host as argument three. Layout supplies an optional visible rectangle measured from the top left of the stage, occupied area callback, resize subscription and key priority.

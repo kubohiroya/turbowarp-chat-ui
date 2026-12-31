@@ -25,7 +25,11 @@ export declare class ChatUIExtension implements TurboWarpExtension {
     private get japanese();
     private opcode;
     private symbols;
-    eventMenu(): any;
+    private id;
+    eventMenu(): {
+        text: string;
+        value: string;
+    }[];
     getInfo(): {
         id: string;
         name: string;

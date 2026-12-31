@@ -1058,14 +1058,6 @@ var lifecycle = [
 	"PROJECT_LOADED"
 ];
 var text = (value) => String(value ?? "");
-function id(raw) {
-	if (raw && typeof raw === "object") {
-		const key = Reflect.get(raw, "$symbol");
-		return valid(key) ? "@symbol:" + key : "";
-	}
-	const value = text(raw);
-	return value.startsWith("@") ? "@" + value : value;
-}
 var ChatUIExtension = class {
 	constructor(scratch, api, host) {
 		this.scratch = scratch;
@@ -1136,8 +1128,28 @@ var ChatUIExtension = class {
 		}
 		return symbols;
 	}
+	id(raw) {
+		const object = typeof raw === "object" && raw !== null;
+		if (object || typeof raw === "string" && raw.startsWith("{")) {
+			const symbols = this.symbols();
+			const found = symbols?.resolve?.(raw);
+			if (symbols && found) {
+				const value = symbols.valueOf(found.id);
+				if (object || raw === value) return found.kind === "symbol" && found.use === "general" ? value : "";
+			}
+			if (object) {
+				const key = Reflect.get(raw, "$symbol");
+				return valid(key) ? "@symbol:" + key : "";
+			}
+		}
+		const value = text(raw);
+		return value.startsWith("@") ? "@" + value : value;
+	}
 	eventMenu() {
-		const items = this.symbols()?.menuItems?.(this.scratch.vm?.editingTarget?.id, "event");
+		const symbols = this.symbols();
+		const vm = this.scratch.vm;
+		const target = vm?.editingTarget ?? vm?.runtime.getEditingTarget?.();
+		const items = target && symbols?.menuItems?.(target.id, "event");
 		return items?.length ? items : [{
 			text: this.japanese ? "イベントなし" : "(no events)",
 			value: ""
@@ -1201,7 +1213,7 @@ var ChatUIExtension = class {
 		return this.errors.get(u.thread) ?? "";
 	}
 	view(a, u) {
-		const view = this.views.get(id(a.VIEW));
+		const view = this.views.get(this.id(a.VIEW));
 		this.result(u.thread, view ? ok(view) : fail("UNKNOWN_VIEW"));
 		return view;
 	}
@@ -1227,7 +1239,7 @@ var ChatUIExtension = class {
 		} else runtime.startHats?.(opcode)?.forEach(attach);
 	}
 	createView(a, { thread }) {
-		const key = id(a.VIEW);
+		const key = this.id(a.VIEW);
 		if (!valid(key)) return this.result(thread, fail("INVALID_VIEW"));
 		if (!this.views.has(key)) {
 			if (this.api && this.views.size) return this.result(thread, fail("UNAVAILABLE"));
@@ -1262,14 +1274,14 @@ var ChatUIExtension = class {
 	}
 	setSpeaker(a, u) {
 		this.apply(a, u, (v) => v.setSpeaker({
-			id: id(a.SPEAKER),
+			id: this.id(a.SPEAKER),
 			name: text(a.NAME),
 			side: a.SIDE
 		}));
 	}
 	style(a, u, values) {
 		this.apply(a, u, (v) => {
-			const speaker = v.getSpeaker?.(id(a.SPEAKER));
+			const speaker = v.getSpeaker?.(this.id(a.SPEAKER));
 			return speaker ? v.setSpeaker({
 				...speaker,
 				...values
@@ -1284,7 +1296,7 @@ var ChatUIExtension = class {
 	}
 	post(v, a, figure = false) {
 		const line = {
-			speakerId: id(a.SPEAKER),
+			speakerId: this.id(a.SPEAKER),
 			text: text(a.TEXT),
 			...figure && { figure: {
 				asset: text(a.ASSET),
@@ -1304,8 +1316,8 @@ var ChatUIExtension = class {
 	}
 	appendById(a, u) {
 		this.apply(a, u, (v) => v.append({
-			id: id(a.ID),
-			speakerId: id(a.SPEAKER),
+			id: this.id(a.ID),
+			speakerId: this.id(a.SPEAKER),
 			text: text(a.TEXT)
 		}));
 	}
@@ -1313,7 +1325,7 @@ var ChatUIExtension = class {
 		this.apply(a, u, (v) => v.divider(text(a.TEXT)));
 	}
 	typing(a, u) {
-		this.apply(a, u, (v) => v.typing(id(a.SPEAKER), a.STATE === "on"));
+		this.apply(a, u, (v) => v.typing(this.id(a.SPEAKER), a.STATE === "on"));
 	}
 	setInput(a, u) {
 		this.apply(a, u, (v) => v.setInput(a.STATE === "on", text(a.TEXT)));

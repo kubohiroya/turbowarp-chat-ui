@@ -77,3 +77,44 @@ it('resolves symbols separately from literal IDs and clears selections across sc
   expect(ext.selected({PART:'index'},u)).toBe('');
   ext.dispose();
 });
+
+it('uses the current Named Values script identity, distinct from event and literal IDs', () => {
+  const scratch = host('ja');
+  const target = {id:'sprite'};
+  const runtime = {getEditingTarget: () => target};
+  scratch.vm = {runtime};
+  const ext = createExtension(scratch);
+  const u = {target,thread:{}};
+  const valueOf = (id: string) => JSON.stringify({$symbol:id});
+  const general = {id:'x', kind:'symbol', use:'general', name:'Teacher'};
+  const event = {id:'y', kind:'symbol', use:'event', name:'Update'};
+  const registerMenu = vi.fn();
+  const menuItems = vi.fn(() => [{text:event.name, value:event.id + ':' + event.name}]);
+  const resolve = vi.fn((raw: unknown) => {
+    if (raw === valueOf('x') || (raw && typeof raw === 'object' && Reflect.get(raw,'$symbol') === 'x')) return general;
+    if (raw === valueOf('y')) return event;
+  });
+  expect(ext.eventMenu()[0]?.value).toBe('');
+  Reflect.set(runtime, Symbol.for('@kubohiroya/turbowarp-named-values/symbols/v1'),
+    {valueOf, registerMenu, menuItems, resolve});
+  expect(ext.eventMenu()).toEqual([{text:'Update',value:'y:Update'}]);
+  expect(menuItems).toHaveBeenCalledWith('sprite','event');
+  const args = {VIEW:valueOf('x'), SPEAKER:{$symbol:'x'}, ID:valueOf('x'), NAME:'Teacher', SIDE:'left', TEXT:'ok'};
+  ext.createView(args,u);
+  ext.setSpeaker(args,u);
+  general.name = 'Mentor';
+  ext.appendById({...args, VIEW:{$symbol:'x'}, SPEAKER:valueOf('x')},u);
+  ext.appendById({...args, ID:{$symbol:'x'}},u);
+  expect(ext.count(args,u)).toBe(1);
+  expect(ext.lineField({...args,INDEX:1,FIELD:'speakerId'},u)).toBe(valueOf('x'));
+  expect(ext.lineField({...args,INDEX:1,FIELD:'id'},u)).toBe(valueOf('x'));
+  for (const SPEAKER of ['x','x:Teacher','Teacher','@symbol:x']) {
+    ext.say({...args,SPEAKER},u);
+    expect(ext.lastError({},u)).toBe('UNKNOWN_SPEAKER');
+    expect(resolve).not.toHaveBeenCalledWith(SPEAKER);
+  }
+  ext.setSpeaker({...args,SPEAKER:valueOf('y')},u);
+  expect(ext.lastError({},u)).toBe('INVALID_SPEAKER');
+  expect(registerMenu).toHaveBeenCalledTimes(1);
+  ext.dispose();
+});

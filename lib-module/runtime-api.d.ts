@@ -53,6 +53,9 @@ export type Target = {
     };
 };
 export interface Runtime {
+    getEditingTarget?(): {
+        id: string;
+    } | null | undefined;
     renderer?: import('./renderer.js').Display;
     targets?: Target[];
     threads?: object[];
