@@ -1,0 +1,12 @@
+{
+  "extensionName": "Chat UI",
+  "blocks": [
+    {
+      "opcode": "hasProvider",
+      "blockType": "BOOLEAN",
+      "text": "Chat UI API connected?",
+      "description": "Checks whether the host supplied an API provider to this instance.",
+      "arguments": {}
+    }
+  ]
+}
