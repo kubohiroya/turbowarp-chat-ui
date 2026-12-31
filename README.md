@@ -36,6 +36,8 @@ The standalone reads costume asset IDs already in the project. Module users can 
 
 The renderer clips the visible rectangle to the stage before splitting it into halves. An empty or invalid rectangle hides the overlay. `occupied` reports changes only, using top-left stage coordinates and `null` on release. A recording host must convert these coordinates into its capture space. Text entry, IME and figure zoom take priority. Return `false` from `layout.claimKey` to pass a key and its release to a Guide or physical keyboard listener. A cancelled keydown cannot advance the conversation.
 
+The standalone view follows changes in its parent size. An empty visible area disables submission and choices. Enter commits an IME composition without sending. Press Enter again or use the Send button to submit. Keep invitations and admission controls in the host outside the stage. Tell participants that stage recordings may include visible names and posts.
+
 The VM retains registered extensions across `vm.clear()`. On `RUNTIME_DISPOSED`, clear the current project's state and keep the VM listeners active. Call `extension.dispose()` when detaching the extension or shutting down the host. A supplied single view should implement `ChatView.reset()` to release speakers, input settings and event bindings.
 
 ## Build and test

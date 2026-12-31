@@ -31,6 +31,7 @@ export function domHost(display, japanese = false, layout = {}, assets) {
         root.append(header, log, typing, controls, form);
         display.addOverlay(root, 'scale');
         let composing = false;
+        let confirming = false;
         let zoom;
         let scene;
         let active = true;
@@ -116,10 +117,16 @@ export function domHost(display, japanese = false, layout = {}, assets) {
         }
         input.addEventListener('compositionstart', () => { composing = true; });
         input.addEventListener('compositionend', () => { composing = false; });
+        // Keep the IME's native Enter action. The browser may try to submit after compositionend.
+        input.addEventListener('keydown', event => {
+            confirming = event.key === 'Enter' && (composing || event.isComposing || event.keyCode === 229);
+        });
+        input.addEventListener('keyup', () => { confirming = false; });
+        input.addEventListener('blur', () => { composing = confirming = false; });
         form.onsubmit = event => {
             event.preventDefault();
             const text = input.value;
-            if (!composing && text.trim() && scene?.input !== undefined) {
+            if (active && occupied && !zoom && !composing && !confirming && text.trim() && scene?.input !== undefined) {
                 input.value = '';
                 input.focus();
                 actions.submit(text);
@@ -152,7 +159,9 @@ export function domHost(display, japanese = false, layout = {}, assets) {
                 return;
             }
             event.stopPropagation();
-            if (event.isComposing || composing || event.keyCode === 229 || event.repeat) {
+            if (event.isComposing || composing || event.keyCode === 229)
+                return;
+            if (event.repeat) {
                 if (event.key === 'Enter')
                     event.preventDefault();
                 return;
@@ -199,6 +208,9 @@ export function domHost(display, japanese = false, layout = {}, assets) {
             layout.occupied?.({ ...rect });
         };
         const off = layout.onResize?.(resize);
+        const observer = !layout.onResize && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : undefined;
+        if (root.parentElement)
+            observer?.observe(root.parentElement);
         return {
             render(next) {
                 scene = next;
@@ -221,8 +233,10 @@ export function domHost(display, japanese = false, layout = {}, assets) {
                 typing.textContent = scene.typing.length ? scene.typing.join(', ') + (japanese ? ' が入力中…' : ' typing…') : '';
                 const enabled = scene.input !== undefined;
                 form.style.display = enabled ? 'flex' : 'none';
-                if (!enabled)
+                if (!enabled) {
                     input.value = '';
+                    composing = confirming = false;
+                }
                 input.placeholder = scene.input ?? '';
                 const items = scene.choices;
                 const key = JSON.stringify(items) ?? '';
@@ -235,7 +249,7 @@ export function domHost(display, japanese = false, layout = {}, assets) {
                         const choices = items.length ? items : [{ id: undefined, label: japanese ? '次へ' : 'Continue' }];
                         choices.forEach(({ id, label }, i) => {
                             const el = button((id ? (i + 1) + '. ' : '') + label);
-                            el.onclick = () => { if (armed && generation === token)
+                            el.onclick = () => { if (active && occupied && !zoom && armed && generation === token)
                                 actions.advance(id); };
                             controls.append(el);
                         });
@@ -251,6 +265,7 @@ export function domHost(display, japanese = false, layout = {}, assets) {
             },
             dispose() {
                 active = false;
+                observer?.disconnect();
                 off?.();
                 display.removeOverlay(root);
                 if (occupied)

@@ -68,6 +68,20 @@ try {
   await page.locator('input').fill('answer');
   await page.keyboard.press('Space');
   assert.deepEqual(await page.evaluate(() => window.keys),[' ','up: ']);
+  // An empty recording or stage viewport may temporarily hide a mounted view.
+  assert.deepEqual(await page.evaluate(() => {
+    const inputs = [];
+    const off = window.view.onInput(text => inputs.push(text));
+    window.rect.width = 0;
+    window.resizeView();
+    document.querySelector('form').requestSubmit();
+    [...document.querySelectorAll('button')].find(el => el.textContent === '次へ').click();
+    window.rect.width = 520;
+    window.resizeView();
+    off();
+    return inputs;
+  }), []);
+  assert.equal(await page.getByRole('button',{name:'次へ'}).count(),1);
   await page.evaluate(() => {window.guide=false;document.querySelector('section').focus();});
   await page.keyboard.press('Space');
   assert.equal(await page.getByRole('button',{name:'次へ'}).count(),0);
