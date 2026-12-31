@@ -34,6 +34,10 @@ export function register(scratch: ScratchApi, display: Display, layout: Layout,
 
 The standalone reads costume asset IDs already in the project. Module users can provide an asset resolver. Only Base64 PNG, JPEG, GIF and WebP data URLs are accepted. Figures require alt text. No remote URLs, HTML or custom CSS are evaluated. Use `#RRGGBB` for colors and API `runs` for ruby and bold. Connect Events and Named Values for event bindings and the thread execution port for overlapping input hats.
 
+The renderer clips the visible rectangle to the stage before splitting it into halves. An empty or invalid rectangle hides the overlay. `occupied` reports changes only, using top-left stage coordinates and `null` on release. A recording host must convert these coordinates into its capture space. Text entry, IME and figure zoom take priority. Return `false` from `layout.claimKey` to pass a key and its release to a Guide or physical keyboard listener. A cancelled keydown cannot advance the conversation.
+
+The VM retains registered extensions across `vm.clear()`. On `RUNTIME_DISPOSED`, clear the current project's state and keep the VM listeners active. Call `extension.dispose()` when detaching the extension or shutting down the host. A supplied single view should implement `ChatView.reset()` to release speakers, input settings and event bindings.
+
 ## Build and test
 
 Use Node.js 26 and pnpm 11.28.8. Run `pnpm install --frozen-lockfile` and `pnpm check`. Additional tests after building use the host package paths below. Plus Editor, lessons and packaged HTML require separate integration tests. To roll back, dispose, disconnect and restore the previous pinned versions.
@@ -41,6 +45,7 @@ Use Node.js 26 and pnpm 11.28.8. Run `pnpm install --frozen-lockfile` and `pnpm 
 ```sh
 SCRATCH_VM_PATH=/path/to/scratch-vm LOADER_DIR=/path/to/turbowarp-extension-loader/dist/scratch-vm node tests/input.vm.mjs
 PLAYWRIGHT_PATH=/path/to/playwright node tests/renderer.browser.mjs
+PLAYWRIGHT_PATH=/path/to/playwright node tests/layout.browser.mjs
 ```
 
 ## Tracking

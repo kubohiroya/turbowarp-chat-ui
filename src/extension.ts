@@ -11,7 +11,8 @@ type Args = Record<string, unknown>;
 type Selection = {version: number;index: number; label: string; id: string; view: ChatView};
 const eventsKey = Symbol.for('@kubohiroya/turbowarp-events/events/v1');
 const symbolsKey = Symbol.for('@kubohiroya/turbowarp-named-values/symbols/v1');
-const lifecycle = ['PROJECT_STOP_ALL', 'PROJECT_START', 'PROJECT_LOADED'];
+// VM.clear() disposes targets but reuses registered extensions for the next project.
+const lifecycle = ['PROJECT_STOP_ALL', 'PROJECT_START', 'PROJECT_LOADED', 'RUNTIME_DISPOSED'];
 const text = (value: unknown) => String(value ?? '');
 type Symbols = {
   registerMenu(menu: {opcode: string; field: string; use: 'event'}): void;
@@ -44,7 +45,6 @@ export class ChatUIExtension implements TurboWarpExtension {
     this.host = host ?? (display?.addOverlay ? domHost(display, this.japanese, {}, resolveAsset) : {});
     for (const name of lifecycle) vm?.on?.(name, this.reset);
     vm?.on?.('AFTER_EXECUTE', this.prune);
-    vm?.on?.('RUNTIME_DISPOSED', this.dispose);
   }
 
   private prune = () => {
@@ -59,8 +59,9 @@ export class ChatUIExtension implements TurboWarpExtension {
     this.waiting.clear();
     this.callbacks.splice(0).forEach(off => off());
     for (const view of this.views.values()) {
-      if (view === this.api) { view.hide(); view.clear(); }
-      else view.dispose();
+      if (view !== this.api) view.dispose();
+      else if (view.reset) view.reset();
+      else { view.hide(); view.clear(); view.setInput(false); }
     }
     this.views.clear();
     this.inputs = new WeakMap();
@@ -73,7 +74,6 @@ export class ChatUIExtension implements TurboWarpExtension {
     const off = vm?.off ?? vm?.removeListener;
     for (const name of lifecycle) off?.call(vm, name, this.reset);
     off?.call(vm, 'AFTER_EXECUTE', this.prune);
-    off?.call(vm, 'RUNTIME_DISPOSED', this.dispose);
   };
 
   private get japanese() { return this.scratch.translate.language?.split('-')[0] === 'ja'; }

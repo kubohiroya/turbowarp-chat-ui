@@ -66,6 +66,7 @@ export declare class Conversation implements ChatView {
     private notify;
     history(): import("./api.js").Entry[];
     clear(): void;
+    reset(): void;
     dispose(): void;
 }
 export {};

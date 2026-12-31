@@ -9,6 +9,7 @@ export interface Layout {
   visible?(): Rect;
   occupied?(rect: Rect | null): void;
   onResize?(refresh: () => void): () => void;
+  /** Return false to let the host handle this key outside text entry and figure zoom. */
   claimKey?(event: KeyboardEvent): boolean;
 }
 
@@ -53,6 +54,7 @@ export function domHost(display: Display, japanese = false, layout: Layout = {},
     let generation = 0;
     let previousChoices = '';
     let previousEntries: readonly Entry[] = [];
+    let occupied: Rect | null | undefined;
     let previousFocus: Element | null = null;
     const close = () => {
       zoom?.remove();
@@ -130,8 +132,26 @@ export function domHost(display: Display, japanese = false, layout: Layout = {},
       }
     };
     const stop = (event: Event) => event.stopPropagation();
-    for (const type of ['pointerdown','mousedown','touchstart','click','wheel','keyup','keypress']) root.addEventListener(type, stop);
+    for (const type of ['pointerdown','mousedown','touchstart','click','wheel']) root.addEventListener(type, stop);
+    // A key handed to the host must also deliver its release there.
+    const handedOff = new Set<string>();
+    root.onkeypress = event => {
+      if (!handedOff.has(event.code || event.key)) event.stopPropagation();
+    };
+    root.onkeyup = event => {
+      if (!handedOff.delete(event.code || event.key)) event.stopPropagation();
+    };
     root.onkeydown = event => {
+      if (!active || !occupied || event.defaultPrevented) return;
+      const key = event.code || event.key;
+      if (event.repeat && handedOff.has(key)) return;
+      handedOff.delete(key);
+      const control = form.contains(event.target as Node) || event.target instanceof HTMLButtonElement;
+      if (!control && !zoom && !composing && !event.isComposing && event.keyCode !== 229 &&
+          layout.claimKey?.(event) === false) {
+        handedOff.add(key);
+        return;
+      }
       event.stopPropagation();
       if (event.isComposing || composing || event.keyCode === 229 || event.repeat) {
         if (event.key === 'Enter') event.preventDefault();
@@ -141,8 +161,7 @@ export function domHost(display: Display, japanese = false, layout: Layout = {},
         if (event.key === 'Escape') close();
         return;
       }
-      if (form.contains(event.target as Node) || event.target instanceof HTMLButtonElement ||
-        !armed || !scene?.choices || layout.claimKey?.(event) === false) return;
+      if (control || !armed || !scene?.choices || event.altKey || event.ctrlKey || event.metaKey) return;
       const choice = scene.choices[Number(event.key) - 1];
       if (choice || (!scene.choices.length && [' ', 'Enter'].includes(event.key))) {
         event.preventDefault();
@@ -150,12 +169,28 @@ export function domHost(display: Display, japanese = false, layout: Layout = {},
       }
     };
     const resize = () => {
-      if (!scene) return;
-      const rect = {...(layout.visible?.() ?? {x:0,y:0,width:root.parentElement?.clientWidth || 480,height:root.parentElement?.clientHeight || 360})};
-      if (scene.area !== 'full') rect.height /= 2;
+      if (!active || !scene) return;
+      const width = root.parentElement?.clientWidth || 480;
+      const height = root.parentElement?.clientHeight || 360;
+      const visible = layout.visible?.() ?? {x:0, y:0, width, height};
+      const x = Math.max(0, visible.x);
+      const y = Math.max(0, visible.y);
+      const w = Math.min(width, visible.x + visible.width) - x;
+      const h = Math.min(height, visible.y + visible.height) - y;
+      if (![visible.x, visible.y, visible.width, visible.height].every(Number.isFinite) || w <= 0 || h <= 0) {
+        root.style.display = 'none';
+        if (occupied === null) return;
+        occupied = null;
+        layout.occupied?.(null);
+        return;
+      }
+      const rect = {x, y, width:w, height:scene.area === 'full' ? h : h / 2};
       if (scene.area === 'bottom') rect.y += rect.height;
-      Object.assign(root.style, {left:rect.x+'px', top:rect.y+'px', width:rect.width+'px', height:rect.height+'px'});
-      layout.occupied?.(rect);
+      if (occupied && occupied.x === x && occupied.y === rect.y &&
+          occupied.width === w && occupied.height === rect.height) return;
+      occupied = rect;
+      Object.assign(root.style, {display:'flex', left:x+'px', top:rect.y+'px', width:w+'px', height:rect.height+'px'});
+      layout.occupied?.({...rect});
     };
     const off = layout.onResize?.(resize);
     return {
@@ -169,6 +204,7 @@ export function domHost(display: Display, japanese = false, layout: Layout = {},
         const pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 16;
         const same = (a: Entry, b?: Entry) => JSON.stringify(a) === JSON.stringify(b);
         if (previousEntries.length > entries.length || !previousEntries.every((e,i) => same(e,entries[i]))) {
+          if (zoom) close();
           log.replaceChildren();
           previousEntries = [];
         }
@@ -204,7 +240,8 @@ export function domHost(display: Display, japanese = false, layout: Layout = {},
         active = false;
         off?.();
         display.removeOverlay(root);
-        layout.occupied?.(null);
+        if (occupied) layout.occupied?.(null);
+        occupied = null;
       }
     };
   }

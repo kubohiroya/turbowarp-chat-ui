@@ -5,7 +5,8 @@ import { domHost } from './renderer.js';
 import { createChatView } from './view.js';
 const eventsKey = Symbol.for('@kubohiroya/turbowarp-events/events/v1');
 const symbolsKey = Symbol.for('@kubohiroya/turbowarp-named-values/symbols/v1');
-const lifecycle = ['PROJECT_STOP_ALL', 'PROJECT_START', 'PROJECT_LOADED'];
+// VM.clear() disposes targets but reuses registered extensions for the next project.
+const lifecycle = ['PROJECT_STOP_ALL', 'PROJECT_START', 'PROJECT_LOADED', 'RUNTIME_DISPOSED'];
 const text = (value) => String(value ?? '');
 export class ChatUIExtension {
     constructor(scratch, api, host) {
@@ -34,12 +35,15 @@ export class ChatUIExtension {
             this.waiting.clear();
             this.callbacks.splice(0).forEach(off => off());
             for (const view of this.views.values()) {
-                if (view === this.api) {
+                if (view !== this.api)
+                    view.dispose();
+                else if (view.reset)
+                    view.reset();
+                else {
                     view.hide();
                     view.clear();
+                    view.setInput(false);
                 }
-                else
-                    view.dispose();
             }
             this.views.clear();
             this.inputs = new WeakMap();
@@ -53,7 +57,6 @@ export class ChatUIExtension {
             for (const name of lifecycle)
                 off?.call(vm, name, this.reset);
             off?.call(vm, 'AFTER_EXECUTE', this.prune);
-            off?.call(vm, 'RUNTIME_DISPOSED', this.dispose);
         };
         const vm = scratch.vm?.runtime;
         const display = scratch.renderer ?? vm?.renderer;
@@ -68,7 +71,6 @@ export class ChatUIExtension {
         for (const name of lifecycle)
             vm?.on?.(name, this.reset);
         vm?.on?.('AFTER_EXECUTE', this.prune);
-        vm?.on?.('RUNTIME_DISPOSED', this.dispose);
     }
     get japanese() { return this.scratch.translate.language?.split('-')[0] === 'ja'; }
     opcode(local) {

@@ -1,7 +1,8 @@
+import {EventEmitter} from 'node:events';
 import {describe, expect, it, vi} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {parseExtensionBuildSettings} from '@kubohiroya/turbowarp-extension-manifest/build-profile';
-import {bundleModuleMetadata, createExtension, type ChatView, type ScratchApi} from '../src/bundle-module.js';
+import {bundleModuleMetadata, createExtension, createChatView, type ChatView, type ScratchApi} from '../src/bundle-module.js';
 import {extensionConfig} from '../src/config.js';
 import definitions from '../src/block-definitions.json' with {type: 'json'};
 
@@ -117,4 +118,34 @@ it('uses the current Named Values script identity, distinct from event and liter
   expect(ext.lastError({},u)).toBe('INVALID_SPEAKER');
   expect(registerMenu).toHaveBeenCalledTimes(1);
   ext.dispose();
+});
+
+it('resets and reuses an injected view on project changes until explicit teardown', () => {
+  const runtime = new EventEmitter();
+  const scratch = host('en');
+  scratch.vm = {runtime};
+  const render = vi.fn(), off = vi.fn();
+  const view = createChatView({mount:() => ({render, dispose:vi.fn()})},'one');
+  const ext = createExtension(scratch,view);
+  const u = {target:{id:'stage'}, thread:{}};
+  const a = {VIEW:'one', AREA:'full', SPEAKER:'t', NAME:'teacher', SIDE:'left', TEXT:'private'};
+  ext.createView(a,u);
+  ext.setSpeaker(a,u);
+  ext.setTitle(a,u);
+  ext.say(a,u);
+  view.setInput(true,'draft');
+  view.bindViewEvent('input','event',{bind:() => ({ok:true,value:off}),tryEmit:vi.fn()});
+  runtime.emit('RUNTIME_DISPOSED');
+  expect(off).toHaveBeenCalledTimes(1);
+  ext.createView(a,u);
+  ext.showView(a,u);
+  expect(render.mock.calls.at(-1)?.[0]).toMatchObject({input:undefined,title:'',entries:[]});
+  ext.say(a,u);
+  expect(ext.lastError({},u)).toBe('UNKNOWN_SPEAKER');
+  runtime.emit('PROJECT_STOP_ALL');
+  ext.showView(a,u);
+  expect(ext.lastError({},u)).toBe('UNKNOWN_VIEW');
+  ext.dispose();
+  expect(runtime.listenerCount('RUNTIME_DISPOSED')).toBe(0);
+  view.dispose();
 });
