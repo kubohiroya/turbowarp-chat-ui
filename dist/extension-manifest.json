@@ -3,10 +3,411 @@
   "id": "kubohiroyachatui",
   "blocks": [
     {
+      "opcode": "appendById",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "ID",
+          "type": "STRING"
+        },
+        {
+          "id": "SPEAKER",
+          "type": "STRING"
+        },
+        {
+          "id": "TEXT",
+          "type": "STRING"
+        },
+        {
+          "id": "VIEW",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "bindViewEvent",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "EVENT",
+          "type": "STRING",
+          "menu": "events"
+        },
+        {
+          "id": "KIND",
+          "type": "STRING",
+          "menu": "KIND"
+        },
+        {
+          "id": "VIEW",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "choose",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "FIRST",
+          "type": "STRING"
+        },
+        {
+          "id": "SECOND",
+          "type": "STRING"
+        },
+        {
+          "id": "VIEW",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "clear",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "VIEW",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "count",
+      "blockType": "REPORTER",
+      "arguments": [
+        {
+          "id": "VIEW",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "createView",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "VIEW",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "divider",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "TEXT",
+          "type": "STRING"
+        },
+        {
+          "id": "VIEW",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
       "opcode": "hasProvider",
       "blockType": "BOOLEAN",
       "arguments": []
+    },
+    {
+      "opcode": "hideView",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "VIEW",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "history",
+      "blockType": "REPORTER",
+      "arguments": [
+        {
+          "id": "VIEW",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "inputText",
+      "blockType": "REPORTER",
+      "arguments": []
+    },
+    {
+      "opcode": "inputView",
+      "blockType": "REPORTER",
+      "arguments": []
+    },
+    {
+      "opcode": "lastError",
+      "blockType": "REPORTER",
+      "arguments": []
+    },
+    {
+      "opcode": "lineField",
+      "blockType": "REPORTER",
+      "arguments": [
+        {
+          "id": "FIELD",
+          "type": "STRING",
+          "menu": "FIELD"
+        },
+        {
+          "id": "INDEX",
+          "type": "NUMBER"
+        },
+        {
+          "id": "VIEW",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "postFigure",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "ALT",
+          "type": "STRING"
+        },
+        {
+          "id": "ASSET",
+          "type": "STRING"
+        },
+        {
+          "id": "SPEAKER",
+          "type": "STRING"
+        },
+        {
+          "id": "VIEW",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "say",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "SPEAKER",
+          "type": "STRING"
+        },
+        {
+          "id": "TEXT",
+          "type": "STRING"
+        },
+        {
+          "id": "VIEW",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "sayAndWait",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "SPEAKER",
+          "type": "STRING"
+        },
+        {
+          "id": "TEXT",
+          "type": "STRING"
+        },
+        {
+          "id": "VIEW",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "selected",
+      "blockType": "REPORTER",
+      "arguments": [
+        {
+          "id": "PART",
+          "type": "STRING",
+          "menu": "PART"
+        }
+      ]
+    },
+    {
+      "opcode": "setBackground",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "COLOR",
+          "type": "STRING"
+        },
+        {
+          "id": "VIEW",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "setColor",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "COLOR",
+          "type": "STRING"
+        },
+        {
+          "id": "SPEAKER",
+          "type": "STRING"
+        },
+        {
+          "id": "VIEW",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "setInput",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "STATE",
+          "type": "STRING",
+          "menu": "STATE"
+        },
+        {
+          "id": "TEXT",
+          "type": "STRING"
+        },
+        {
+          "id": "VIEW",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "setPortrait",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "ASSET",
+          "type": "STRING"
+        },
+        {
+          "id": "SPEAKER",
+          "type": "STRING"
+        },
+        {
+          "id": "VIEW",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "setSpeaker",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "NAME",
+          "type": "STRING"
+        },
+        {
+          "id": "SIDE",
+          "type": "STRING",
+          "menu": "SIDE"
+        },
+        {
+          "id": "SPEAKER",
+          "type": "STRING"
+        },
+        {
+          "id": "VIEW",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "setTitle",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "TEXT",
+          "type": "STRING"
+        },
+        {
+          "id": "VIEW",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "showView",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "AREA",
+          "type": "STRING",
+          "menu": "AREA"
+        },
+        {
+          "id": "VIEW",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "typing",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "SPEAKER",
+          "type": "STRING"
+        },
+        {
+          "id": "STATE",
+          "type": "STRING",
+          "menu": "STATE"
+        },
+        {
+          "id": "VIEW",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "whenInput",
+      "blockType": "EVENT",
+      "arguments": []
     }
   ],
-  "menus": []
+  "menus": [
+    {
+      "id": "AREA",
+      "acceptReporters": true
+    },
+    {
+      "id": "FIELD",
+      "acceptReporters": true
+    },
+    {
+      "id": "KIND",
+      "acceptReporters": true
+    },
+    {
+      "id": "PART",
+      "acceptReporters": true
+    },
+    {
+      "id": "SIDE",
+      "acceptReporters": true
+    },
+    {
+      "id": "STATE",
+      "acceptReporters": true
+    },
+    {
+      "id": "events",
+      "acceptReporters": true
+    }
+  ]
 }

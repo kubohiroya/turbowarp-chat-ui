@@ -25,9 +25,13 @@ describe('Chat UI', () => {
     const scratch = host('en');
     const instance = createExtension(scratch);
     expect(scratch.extensions.register).not.toHaveBeenCalled();
-    expect(instance.getInfo().blocks).toEqual([{
+    expect(instance.getInfo().blocks).toHaveLength(27);
+    expect(instance.getInfo().blocks.find(b => b.opcode === 'whenInput')).toMatchObject({
+      blockType:'event', isEdgeActivated:false
+    });
+    expect(instance.getInfo().blocks[0]).toEqual({
       opcode: 'hasProvider', blockType: 'Boolean', text: definitions.blocks[0]!.text, arguments: {}
-    }]);
+    });
     expect(instance.hasProvider()).toBe(false);
   });
 
@@ -41,4 +45,76 @@ describe('Chat UI', () => {
     expect(connected.hasProvider()).toBe(true);
     expect(createExtension(scratch).hasProvider()).toBe(false);
   });
+});
+
+it('resolves symbols separately from literal IDs and clears selections across screen changes', async () => {
+  let pick!: (id?:string) => void;
+  const ext = createExtension(host('ja'), undefined, {mount(actions) {
+    pick = actions.advance;
+    return {render: vi.fn(), dispose: vi.fn()};
+  }});
+  const u = {target:{id:'stage'},thread:{}};
+  const a = {VIEW:'v', SPEAKER:{$symbol:'t'}, NAME:'先生', SIDE:'left', TEXT:'yes', AREA:'full'};
+  ext.createView(a,u);
+  ext.setSpeaker(a,u);
+  ext.say(a,u);
+  ext.divider(a,u);
+  ext.say({...a,SPEAKER:'@symbol:t'},u);
+  expect(ext.lastError({},u)).toBe('UNKNOWN_SPEAKER');
+  expect(ext.count(a,u)).toBe(1);
+  expect(JSON.parse(ext.history(a,u)).entries).toHaveLength(2);
+  expect(ext.lineField({...a,INDEX:1,FIELD:'name'},u)).toBe('先生');
+  expect(ext.lineField({...a,INDEX:0,FIELD:'name'},u)).toBe('');
+  expect(ext.lastError({},u)).toBe('OUT_OF_RANGE');
+  ext.showView(a,u);
+  const pending = ext.choose({...a,FIRST:'Yes',SECOND:'No'},u);
+  pick('1');
+  await pending;
+  expect(ext.selected({PART:'index'},u)).toBe(1);
+  const next = {...a,VIEW:'v2'};
+  ext.createView(next,u);
+  ext.showView(next,u);
+  expect(ext.selected({PART:'index'},u)).toBe('');
+  ext.dispose();
+});
+
+it('uses the current Named Values script identity, distinct from event and literal IDs', () => {
+  const scratch = host('ja');
+  const target = {id:'sprite'};
+  const runtime = {getEditingTarget: () => target};
+  scratch.vm = {runtime};
+  const ext = createExtension(scratch);
+  const u = {target,thread:{}};
+  const valueOf = (id: string) => JSON.stringify({$symbol:id});
+  const general = {id:'x', kind:'symbol', use:'general', name:'Teacher'};
+  const event = {id:'y', kind:'symbol', use:'event', name:'Update'};
+  const registerMenu = vi.fn();
+  const menuItems = vi.fn(() => [{text:event.name, value:event.id + ':' + event.name}]);
+  const resolve = vi.fn((raw: unknown) => {
+    if (raw === valueOf('x') || (raw && typeof raw === 'object' && Reflect.get(raw,'$symbol') === 'x')) return general;
+    if (raw === valueOf('y')) return event;
+  });
+  expect(ext.eventMenu()[0]?.value).toBe('');
+  Reflect.set(runtime, Symbol.for('@kubohiroya/turbowarp-named-values/symbols/v1'),
+    {valueOf, registerMenu, menuItems, resolve});
+  expect(ext.eventMenu()).toEqual([{text:'Update',value:'y:Update'}]);
+  expect(menuItems).toHaveBeenCalledWith('sprite','event');
+  const args = {VIEW:valueOf('x'), SPEAKER:{$symbol:'x'}, ID:valueOf('x'), NAME:'Teacher', SIDE:'left', TEXT:'ok'};
+  ext.createView(args,u);
+  ext.setSpeaker(args,u);
+  general.name = 'Mentor';
+  ext.appendById({...args, VIEW:{$symbol:'x'}, SPEAKER:valueOf('x')},u);
+  ext.appendById({...args, ID:{$symbol:'x'}},u);
+  expect(ext.count(args,u)).toBe(1);
+  expect(ext.lineField({...args,INDEX:1,FIELD:'speakerId'},u)).toBe(valueOf('x'));
+  expect(ext.lineField({...args,INDEX:1,FIELD:'id'},u)).toBe(valueOf('x'));
+  for (const SPEAKER of ['x','x:Teacher','Teacher','@symbol:x']) {
+    ext.say({...args,SPEAKER},u);
+    expect(ext.lastError({},u)).toBe('UNKNOWN_SPEAKER');
+    expect(resolve).not.toHaveBeenCalledWith(SPEAKER);
+  }
+  ext.setSpeaker({...args,SPEAKER:valueOf('y')},u);
+  expect(ext.lastError({},u)).toBe('INVALID_SPEAKER');
+  expect(registerMenu).toHaveBeenCalledTimes(1);
+  ext.dispose();
 });

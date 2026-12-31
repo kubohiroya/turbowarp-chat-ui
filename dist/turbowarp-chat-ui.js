@@ -15,43 +15,1419 @@ var extensionConfig = Object.freeze({
 	description: "Build offline dialogue screens with speakers, choices and text input.",
 	author: "Hiroya Kubo",
 	license: "MPL-2.0",
-	unsandboxed: false,
+	unsandboxed: true,
 	docsURI: "https://github.com/kubohiroya/turbowarp-chat-ui#readme",
 	blockIconURI: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHJlY3Qgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4IiByeD0iMTIiIGZpbGw9IiNBRDM4NkQiLz48ZyBzdHJva2U9IndoaXRlIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMyI+PHBhdGggZD0iTTkgMTBoMzB2MjJIMjJsLTkgN3YtN0g5WiBNMTYgMThoMTZNMTYgMjRoOSIvPjwvZz48L3N2Zz4K"
 });
 var block_definitions_default = {
 	extensionName: "Chat UI",
-	blocks: [{
-		"opcode": "hasProvider",
-		"blockType": "BOOLEAN",
-		"text": "Chat UI API connected?",
-		"description": "Checks whether the host supplied an API provider to this instance.",
-		"arguments": {}
-	}]
+	blocks: [
+		{
+			"opcode": "hasProvider",
+			"blockType": "BOOLEAN",
+			"text": "Chat UI API connected?",
+			"description": "Checks whether the host supplied an API provider to this instance.",
+			"arguments": {},
+			"ja": "会話画面 API に接続している"
+		},
+		{
+			"opcode": "createView",
+			"blockType": "COMMAND",
+			"text": "create view [VIEW]",
+			"ja": "会話画面 [VIEW] を作る",
+			"arguments": { "VIEW": {
+				"type": "STRING",
+				"defaultValue": "class"
+			} }
+		},
+		{
+			"opcode": "showView",
+			"blockType": "COMMAND",
+			"text": "show [VIEW] in [AREA]",
+			"ja": "[VIEW] を [AREA] に表示する",
+			"arguments": {
+				"VIEW": {
+					"type": "STRING",
+					"defaultValue": "class"
+				},
+				"AREA": {
+					"type": "STRING",
+					"menu": "AREA"
+				}
+			}
+		},
+		{
+			"opcode": "hideView",
+			"blockType": "COMMAND",
+			"text": "hide [VIEW]",
+			"ja": "[VIEW] を隠す",
+			"arguments": { "VIEW": {
+				"type": "STRING",
+				"defaultValue": "class"
+			} }
+		},
+		{
+			"opcode": "setTitle",
+			"blockType": "COMMAND",
+			"text": "set [VIEW] title to [TEXT]",
+			"ja": "[VIEW] の題名を [TEXT] にする",
+			"arguments": {
+				"VIEW": {
+					"type": "STRING",
+					"defaultValue": "class"
+				},
+				"TEXT": {
+					"type": "STRING",
+					"defaultValue": "Hello!"
+				}
+			}
+		},
+		{
+			"opcode": "setBackground",
+			"blockType": "COMMAND",
+			"text": "set [VIEW] background to [COLOR]",
+			"ja": "[VIEW] の背景を [COLOR] にする",
+			"arguments": {
+				"VIEW": {
+					"type": "STRING",
+					"defaultValue": "class"
+				},
+				"COLOR": {
+					"type": "STRING",
+					"defaultValue": "#634599"
+				}
+			}
+		},
+		{
+			"opcode": "setSpeaker",
+			"blockType": "COMMAND",
+			"text": "in [VIEW] place [SPEAKER] as [NAME] on [SIDE]",
+			"ja": "[VIEW] で [SPEAKER] を [NAME] として [SIDE] に置く",
+			"arguments": {
+				"VIEW": {
+					"type": "STRING",
+					"defaultValue": "class"
+				},
+				"SPEAKER": {
+					"type": "STRING",
+					"defaultValue": "t"
+				},
+				"NAME": {
+					"type": "STRING",
+					"defaultValue": "Teacher"
+				},
+				"SIDE": {
+					"type": "STRING",
+					"menu": "SIDE"
+				}
+			}
+		},
+		{
+			"opcode": "setPortrait",
+			"blockType": "COMMAND",
+			"text": "in [VIEW] set [SPEAKER] portrait to [ASSET]",
+			"ja": "[VIEW] で [SPEAKER] の表情を [ASSET] にする",
+			"arguments": {
+				"VIEW": {
+					"type": "STRING",
+					"defaultValue": "class"
+				},
+				"SPEAKER": {
+					"type": "STRING",
+					"defaultValue": "t"
+				},
+				"ASSET": {
+					"type": "STRING",
+					"defaultValue": "figure"
+				}
+			}
+		},
+		{
+			"opcode": "setColor",
+			"blockType": "COMMAND",
+			"text": "in [VIEW] set [SPEAKER] color to [COLOR]",
+			"ja": "[VIEW] で [SPEAKER] の色を [COLOR] にする",
+			"arguments": {
+				"VIEW": {
+					"type": "STRING",
+					"defaultValue": "class"
+				},
+				"SPEAKER": {
+					"type": "STRING",
+					"defaultValue": "t"
+				},
+				"COLOR": {
+					"type": "STRING",
+					"defaultValue": "#634599"
+				}
+			}
+		},
+		{
+			"opcode": "say",
+			"blockType": "COMMAND",
+			"text": "in [VIEW] [SPEAKER] says [TEXT]",
+			"ja": "[VIEW] で [SPEAKER] が [TEXT] と発言する",
+			"arguments": {
+				"VIEW": {
+					"type": "STRING",
+					"defaultValue": "class"
+				},
+				"SPEAKER": {
+					"type": "STRING",
+					"defaultValue": "t"
+				},
+				"TEXT": {
+					"type": "STRING",
+					"defaultValue": "Hello!"
+				}
+			}
+		},
+		{
+			"opcode": "sayAndWait",
+			"blockType": "COMMAND",
+			"text": "in [VIEW] [SPEAKER] says [TEXT] and waits",
+			"ja": "[VIEW] で [SPEAKER] が [TEXT] と発言して待つ",
+			"arguments": {
+				"VIEW": {
+					"type": "STRING",
+					"defaultValue": "class"
+				},
+				"SPEAKER": {
+					"type": "STRING",
+					"defaultValue": "t"
+				},
+				"TEXT": {
+					"type": "STRING",
+					"defaultValue": "Hello!"
+				}
+			}
+		},
+		{
+			"opcode": "appendById",
+			"blockType": "COMMAND",
+			"text": "in [VIEW] [SPEAKER] says [TEXT] with ID [ID]",
+			"ja": "[VIEW] で [SPEAKER] の発言 [TEXT] を ID [ID] で追加する",
+			"arguments": {
+				"VIEW": {
+					"type": "STRING",
+					"defaultValue": "class"
+				},
+				"SPEAKER": {
+					"type": "STRING",
+					"defaultValue": "t"
+				},
+				"TEXT": {
+					"type": "STRING",
+					"defaultValue": "Hello!"
+				},
+				"ID": {
+					"type": "STRING",
+					"defaultValue": "post1"
+				}
+			}
+		},
+		{
+			"opcode": "postFigure",
+			"blockType": "COMMAND",
+			"text": "in [VIEW] [SPEAKER] posts [ASSET] with alt text [ALT]",
+			"ja": "[VIEW] で [SPEAKER] が図 [ASSET] を説明 [ALT] 付きで投稿する",
+			"arguments": {
+				"VIEW": {
+					"type": "STRING",
+					"defaultValue": "class"
+				},
+				"SPEAKER": {
+					"type": "STRING",
+					"defaultValue": "t"
+				},
+				"ASSET": {
+					"type": "STRING",
+					"defaultValue": "figure"
+				},
+				"ALT": {
+					"type": "STRING",
+					"defaultValue": "Diagram"
+				}
+			}
+		},
+		{
+			"opcode": "divider",
+			"blockType": "COMMAND",
+			"text": "in [VIEW] insert divider [TEXT]",
+			"ja": "[VIEW] に区切り [TEXT] を入れる",
+			"arguments": {
+				"VIEW": {
+					"type": "STRING",
+					"defaultValue": "class"
+				},
+				"TEXT": {
+					"type": "STRING",
+					"defaultValue": "Hello!"
+				}
+			}
+		},
+		{
+			"opcode": "typing",
+			"blockType": "COMMAND",
+			"text": "in [VIEW] set [SPEAKER] typing [STATE]",
+			"ja": "[VIEW] で [SPEAKER] の入力中表示を [STATE] にする",
+			"arguments": {
+				"VIEW": {
+					"type": "STRING",
+					"defaultValue": "class"
+				},
+				"SPEAKER": {
+					"type": "STRING",
+					"defaultValue": "t"
+				},
+				"STATE": {
+					"type": "STRING",
+					"menu": "STATE"
+				}
+			}
+		},
+		{
+			"opcode": "choose",
+			"blockType": "COMMAND",
+			"text": "in [VIEW] wait for [FIRST] or [SECOND]",
+			"ja": "[VIEW] で [FIRST] か [SECOND] を選ぶまで待つ",
+			"arguments": {
+				"VIEW": {
+					"type": "STRING",
+					"defaultValue": "class"
+				},
+				"FIRST": {
+					"type": "STRING",
+					"defaultValue": "Yes"
+				},
+				"SECOND": {
+					"type": "STRING",
+					"defaultValue": "No"
+				}
+			}
+		},
+		{
+			"opcode": "selected",
+			"blockType": "REPORTER",
+			"text": "selected [PART]",
+			"ja": "選んだ [PART]",
+			"arguments": { "PART": {
+				"type": "STRING",
+				"menu": "PART"
+			} }
+		},
+		{
+			"opcode": "setInput",
+			"blockType": "COMMAND",
+			"text": "in [VIEW] set input [STATE] with hint [TEXT]",
+			"ja": "[VIEW] の入力欄を [STATE] にしヒントを [TEXT] にする",
+			"arguments": {
+				"VIEW": {
+					"type": "STRING",
+					"defaultValue": "class"
+				},
+				"STATE": {
+					"type": "STRING",
+					"menu": "STATE"
+				},
+				"TEXT": {
+					"type": "STRING",
+					"defaultValue": "Hello!"
+				}
+			}
+		},
+		{
+			"opcode": "whenInput",
+			"blockType": "EVENT",
+			"text": "when text submitted",
+			"ja": "会話画面で文章が入力されたとき",
+			"arguments": {}
+		},
+		{
+			"opcode": "inputText",
+			"blockType": "REPORTER",
+			"text": "submitted text",
+			"ja": "入力文",
+			"arguments": {}
+		},
+		{
+			"opcode": "inputView",
+			"blockType": "REPORTER",
+			"text": "submitted view ID",
+			"ja": "入力した画面 ID",
+			"arguments": {}
+		},
+		{
+			"opcode": "count",
+			"blockType": "REPORTER",
+			"text": "line count in [VIEW]",
+			"ja": "[VIEW] の発言数",
+			"arguments": { "VIEW": {
+				"type": "STRING",
+				"defaultValue": "class"
+			} }
+		},
+		{
+			"opcode": "lineField",
+			"blockType": "REPORTER",
+			"text": "in [VIEW] [FIELD] of line [INDEX]",
+			"ja": "[VIEW] の [INDEX] 番目の発言の [FIELD]",
+			"arguments": {
+				"VIEW": {
+					"type": "STRING",
+					"defaultValue": "class"
+				},
+				"FIELD": {
+					"type": "STRING",
+					"menu": "FIELD"
+				},
+				"INDEX": {
+					"type": "NUMBER",
+					"defaultValue": 1
+				}
+			}
+		},
+		{
+			"opcode": "history",
+			"blockType": "REPORTER",
+			"text": "history JSON of [VIEW]",
+			"ja": "[VIEW] の履歴 JSON",
+			"arguments": { "VIEW": {
+				"type": "STRING",
+				"defaultValue": "class"
+			} }
+		},
+		{
+			"opcode": "clear",
+			"blockType": "COMMAND",
+			"text": "clear [VIEW]",
+			"ja": "[VIEW] を消去する",
+			"arguments": { "VIEW": {
+				"type": "STRING",
+				"defaultValue": "class"
+			} }
+		},
+		{
+			"opcode": "bindViewEvent",
+			"blockType": "COMMAND",
+			"text": "in [VIEW] emit [EVENT] on [KIND]",
+			"ja": "[VIEW] の [KIND] 時にイベント [EVENT] を送る",
+			"arguments": {
+				"VIEW": {
+					"type": "STRING",
+					"defaultValue": "class"
+				},
+				"EVENT": {
+					"type": "STRING",
+					"menu": "events"
+				},
+				"KIND": {
+					"type": "STRING",
+					"menu": "KIND"
+				}
+			}
+		},
+		{
+			"opcode": "lastError",
+			"blockType": "REPORTER",
+			"text": "last view error",
+			"ja": "会話画面の直前のエラー",
+			"arguments": {}
+		}
+	],
+	menus: {
+		"AREA": {
+			"items": [
+				"full",
+				"top",
+				"bottom"
+			],
+			"acceptReporters": true
+		},
+		"SIDE": {
+			"items": ["left", "right"],
+			"acceptReporters": true
+		},
+		"STATE": {
+			"items": ["on", "off"],
+			"acceptReporters": true
+		},
+		"KIND": {
+			"items": [
+				"input",
+				"choice",
+				"continue"
+			],
+			"acceptReporters": true
+		},
+		"PART": {
+			"items": [
+				"index",
+				"label",
+				"id"
+			],
+			"acceptReporters": true
+		},
+		"FIELD": {
+			"items": [
+				"text",
+				"speakerId",
+				"name",
+				"id",
+				"asset",
+				"alt",
+				"caption"
+			],
+			"acceptReporters": true
+		},
+		"events": {
+			"items": "eventMenu",
+			"acceptReporters": true
+		}
+	}
+};
+// src/model.ts
+var ok = (value) => ({
+	ok: true,
+	value
+});
+var fail = (code) => ({
+	ok: false,
+	code
+});
+var valid = (text) => typeof text === "string" && text.trim() !== "";
+var color = (value) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+function image(host, id) {
+	if (!valid(id)) return;
+	const url = host.resolveAsset?.(id);
+	if (url && /^data:image\/(?:png|jpeg|gif|webp);base64,[a-z0-9+/]+=*$/i.test(url)) return url;
+}
+function cleanRun(run) {
+	if (run?.type === "ruby" && valid(run.base) && valid(run.reading)) return {
+		type: "ruby",
+		base: run.base,
+		reading: run.reading
+	};
+	if (run?.type !== "text" || typeof run.text !== "string" || run.bold !== void 0 && typeof run.bold !== "boolean" || run.color !== void 0 && !color(run.color)) return;
+	return {
+		type: "text",
+		text: run.text,
+		...run.bold && { bold: true },
+		...run.color && { color: run.color }
+	};
+}
+var Model = class {
+	constructor(host) {
+		this.host = host;
+		this.speakers = /* @__PURE__ */ new Map();
+		this.typing = /* @__PURE__ */ new Set();
+		this.entries = [];
+		this.ids = /* @__PURE__ */ new Map();
+		this.next = 0;
+	}
+	allocateId() {
+		let id;
+		do
+			id = "line-" + ++this.next;
+		while (this.ids.has(id));
+		return id;
+	}
+	speaker(s) {
+		if (!valid(s?.id) || !valid(s.name) || !["left", "right"].includes(s.side)) return fail("INVALID_SPEAKER");
+		if (s.color !== void 0 && !color(s.color)) return fail("INVALID_COLOR");
+		if (s.portrait !== void 0 && !image(this.host, s.portrait)) return fail("UNKNOWN_ASSET");
+		this.speakers.set(s.id, {
+			id: s.id,
+			name: s.name,
+			side: s.side,
+			...s.color && { color: s.color },
+			...s.portrait && { portrait: s.portrait }
+		});
+		return ok(void 0);
+	}
+	append(raw) {
+		if (!valid(raw?.id) || typeof raw.text !== "string") return fail("INVALID_LINE");
+		const speaker = this.speakers.get(raw.speakerId);
+		if (!speaker) return fail("UNKNOWN_SPEAKER");
+		const line = {
+			id: raw.id,
+			speakerId: raw.speakerId,
+			text: raw.text
+		};
+		if (raw.runs !== void 0) {
+			if (!Array.isArray(raw.runs)) return fail("INVALID_RUN");
+			const runs = [];
+			for (const rawRun of raw.runs) {
+				const run = cleanRun(rawRun);
+				if (!run) return fail("INVALID_RUN");
+				runs.push(run);
+			}
+			line.runs = runs;
+		}
+		const f = raw.figure;
+		if (f !== void 0) {
+			if (!valid(f?.alt) || f.caption !== void 0 && typeof f.caption !== "string") return fail("INVALID_FIGURE");
+			if (!image(this.host, f.asset)) return fail("UNKNOWN_ASSET");
+			line.figure = {
+				asset: f.asset,
+				alt: f.alt,
+				...f.caption && { caption: f.caption }
+			};
+		}
+		const key = JSON.stringify(line);
+		const old = this.ids.get(line.id);
+		if (old !== void 0) return old === key ? ok(void 0) : fail("ID_CONFLICT");
+		this.ids.set(line.id, key);
+		this.push({
+			kind: "line",
+			line,
+			speaker: { ...speaker }
+		});
+		this.typing.delete(line.speakerId);
+		return ok(void 0);
+	}
+	push(entry) {
+		this.entries.push(entry);
+		if (this.entries.length > 500) {
+			const first = this.entries.shift();
+			if (first?.kind === "line") this.ids.delete(first.line.id);
+		}
+	}
+	clear() {
+		this.entries.length = 0;
+		this.ids.clear();
+		this.typing.clear();
+	}
+};
+// src/renderer.ts
+function domHost(display, japanese = false, layout = {}, assets) {
+	const host = {
+		resolveAsset: (id) => assets?.(id),
+		mount: (actions) => typeof document === "undefined" ? void 0 : mount(actions)
+	};
+	return host;
+	function mount(actions) {
+		function node(tag, css, text = "") {
+			const el = document.createElement(tag);
+			el.style.cssText = css;
+			el.textContent = text;
+			return el;
+		}
+		const root = node("section", "position:absolute;display:flex;flex-direction:column;isolation:isolate;overflow:hidden;pointer-events:auto;color:#28253a;font:14px/1.45 system-ui,sans-serif;overflow-wrap:anywhere");
+		root.tabIndex = -1;
+		const header = node("header", "background:#3a3153;color:white;font-weight:700;padding:6px 14px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;flex:none");
+		const log = node("div", "flex:1;overflow:auto;overscroll-behavior:contain;padding:10px 14px;min-height:0;user-select:text");
+		log.setAttribute("role", "log");
+		const typing = node("div", "font-size:12px;color:#66587a;background:white;text-align:center");
+		const controls = node("div", "display:flex;flex:none;gap:8px;padding:6px 12px;background:#fff;overflow:auto");
+		const form = node("form", "display:flex;gap:8px;padding:6px 12px;background:#fff;border-top:1px solid #eee7f2");
+		const input = node("input", "flex:1;min-width:0;border:1px solid #d2cbe0;border-radius:8px;padding:6px 10px;font:inherit;color:inherit");
+		const submit = japanese ? "送信" : "Send";
+		input.setAttribute("aria-label", japanese ? "入力文" : "Message");
+		input.autocomplete = "off";
+		const button = (text) => node("button", "flex:1;cursor:pointer;border:0;border-radius:8px;padding:6px 12px;font:inherit;font-weight:600;background:#6945a7;color:white", text);
+		const send = button(submit);
+		send.style.flex = "none";
+		form.append(input, send);
+		root.append(header, log, typing, controls, form);
+		display.addOverlay(root, "scale");
+		let composing = false;
+		let zoom;
+		let scene;
+		let active = true;
+		let armed = false;
+		let generation = 0;
+		let previousChoices = "";
+		let previousEntries = [];
+		let previousFocus = null;
+		const close = () => {
+			zoom?.remove();
+			zoom = void 0;
+			if (previousFocus instanceof HTMLElement && root.contains(previousFocus)) previousFocus.focus();
+		};
+		function row(entry) {
+			if (entry.kind === "divider") return node("div", "text-align:center;margin:8px;color:#655d73;font-size:12px", entry.text);
+			const { line, speaker } = entry;
+			const right = speaker.side === "right";
+			const wrap = node("div", "display:flex;gap:8px;margin-bottom:10px;flex-direction:" + (right ? "row-reverse" : "row"));
+			const portrait = speaker.portrait && image(host, speaker.portrait);
+			const avatar = node("div", "width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:bold;color:white;background:#645296;overflow:hidden");
+			avatar.style.backgroundColor = speaker.color ?? (right ? "#386f74" : "#645296");
+			if (portrait) {
+				const img = node("img", "width:100%;height:100%;object-fit:cover");
+				img.alt = "";
+				img.src = portrait;
+				avatar.append(img);
+			} else avatar.textContent = [...speaker.name][0] ?? "";
+			const column = node("div", "max-width:78%;min-width:0");
+			const name = node("div", "font-size:11px;font-weight:600;margin-bottom:3px;text-align:" + speaker.side, speaker.name);
+			name.style.color = speaker.color ?? "#514760";
+			const bubble = node("div", "white-space:pre-wrap;padding:8px 11px;box-shadow:0 1px 3px #28164a12");
+			bubble.style.backgroundColor = right ? "#d3f1e9" : "#fff";
+			bubble.style.borderRadius = right ? "13px 3px 13px 13px" : "3px 13px 13px 13px";
+			if (!line.runs?.length) bubble.textContent = line.text;
+			for (const run of line.runs ?? []) if (run.type === "ruby") {
+				const ruby = node("ruby", "", run.base);
+				ruby.append(node("rt", "", run.reading));
+				bubble.append(ruby);
+			} else {
+				const span = node(run.bold ? "strong" : "span", "", run.text);
+				if (run.color) span.style.color = run.color;
+				bubble.append(span);
+			}
+			if (line.figure) {
+				const src = image(host, line.figure.asset);
+				if (src) {
+					const thumb = node("button", "display:block;cursor:zoom-in;border:0;padding:0;background:transparent;max-width:100%");
+					const img = node("img", "display:block;max-height:120px;max-width:100%;object-fit:contain;border-radius:5px");
+					img.alt = line.figure.alt;
+					img.src = src;
+					thumb.append(img);
+					thumb.onclick = () => {
+						previousFocus = thumb;
+						zoom = node("button", "position:absolute;inset:0;background:#201834eb;cursor:zoom-out;border:0");
+						zoom.setAttribute("aria-label", japanese ? "図を閉じる" : "Close figure");
+						const enlarged = img.cloneNode();
+						enlarged.style.cssText = "max-height:100%;max-width:100%;object-fit:contain";
+						zoom.append(enlarged);
+						zoom.onclick = close;
+						root.append(zoom);
+						zoom.focus();
+					};
+					bubble.append(thumb);
+				} else bubble.append(node("div", "", line.figure.alt));
+				if (line.figure.caption) bubble.append(node("small", "display:block", line.figure.caption));
+			}
+			column.append(name, bubble);
+			wrap.append(avatar, column);
+			return wrap;
+		}
+		input.addEventListener("compositionstart", () => {
+			composing = true;
+		});
+		input.addEventListener("compositionend", () => {
+			composing = false;
+		});
+		form.onsubmit = (event) => {
+			event.preventDefault();
+			const text = input.value;
+			if (!composing && text.trim() && scene?.input !== void 0) {
+				input.value = "";
+				input.focus();
+				actions.submit(text);
+			}
+		};
+		const stop = (event) => event.stopPropagation();
+		for (const type of [
+			"pointerdown",
+			"mousedown",
+			"touchstart",
+			"click",
+			"wheel",
+			"keyup",
+			"keypress"
+		]) root.addEventListener(type, stop);
+		root.onkeydown = (event) => {
+			event.stopPropagation();
+			if (event.isComposing || composing || event.keyCode === 229 || event.repeat) {
+				if (event.key === "Enter") event.preventDefault();
+				return;
+			}
+			if (zoom) {
+				if (event.key === "Escape") close();
+				return;
+			}
+			if (form.contains(event.target) || event.target instanceof HTMLButtonElement || !armed || !scene?.choices || layout.claimKey?.(event) === false) return;
+			const choice = scene.choices[Number(event.key) - 1];
+			if (choice || !scene.choices.length && [" ", "Enter"].includes(event.key)) {
+				event.preventDefault();
+				actions.advance(choice?.id);
+			}
+		};
+		const resize = () => {
+			if (!scene) return;
+			const rect = { ...layout.visible?.() ?? {
+				x: 0,
+				y: 0,
+				width: root.parentElement?.clientWidth || 480,
+				height: root.parentElement?.clientHeight || 360
+			} };
+			if (scene.area !== "full") rect.height /= 2;
+			if (scene.area === "bottom") rect.y += rect.height;
+			Object.assign(root.style, {
+				left: rect.x + "px",
+				top: rect.y + "px",
+				width: rect.width + "px",
+				height: rect.height + "px"
+			});
+			layout.occupied?.(rect);
+		};
+		const off = layout.onResize?.(resize);
+		return {
+			render(next) {
+				scene = next;
+				resize();
+				root.style.backgroundColor = scene.background;
+				header.textContent = scene.title;
+				header.hidden = !scene.title;
+				const entries = scene.entries;
+				const pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 16;
+				const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+				if (previousEntries.length > entries.length || !previousEntries.every((e, i) => same(e, entries[i]))) {
+					log.replaceChildren();
+					previousEntries = [];
+				}
+				for (const entry of entries.slice(previousEntries.length)) log.append(row(entry));
+				previousEntries = entries;
+				typing.textContent = scene.typing.length ? scene.typing.join(", ") + (japanese ? " が入力中…" : " typing…") : "";
+				const enabled = scene.input !== void 0;
+				form.style.display = enabled ? "flex" : "none";
+				if (!enabled) input.value = "";
+				input.placeholder = scene.input ?? "";
+				const items = scene.choices;
+				const key = JSON.stringify(items) ?? "";
+				if (key !== previousChoices) {
+					previousChoices = key;
+					controls.replaceChildren();
+					armed = false;
+					const token = ++generation;
+					if (items) {
+						(items.length ? items : [{
+							id: void 0,
+							label: japanese ? "次へ" : "Continue"
+						}]).forEach(({ id, label }, i) => {
+							const el = button((id ? i + 1 + ". " : "") + label);
+							el.onclick = () => {
+								if (armed && generation === token) actions.advance(id);
+							};
+							controls.append(el);
+						});
+						if (!zoom && !form.contains(document.activeElement)) root.focus({ preventScroll: true });
+						requestAnimationFrame(() => {
+							if (active && generation === token) armed = true;
+						});
+					}
+				}
+				controls.style.display = items ? "flex" : "none";
+				if (pinned) log.scrollTop = log.scrollHeight;
+			},
+			dispose() {
+				active = false;
+				off?.();
+				display.removeOverlay(root);
+				layout.occupied?.(null);
+			}
+		};
+	}
+}
+// src/interaction.ts
+var Interaction = class {
+	get choices() {
+		return this.pending?.items;
+	}
+	wait(items, signal, render) {
+		if (signal.aborted) return Promise.resolve(fail("CANCELLED"));
+		if (this.pending) return Promise.resolve(fail("BUSY"));
+		if (!Array.isArray(items) || items.some((item) => !valid(item?.id) || !valid(item.label)) || new Set(items.map((item) => item.id)).size !== items.length) return Promise.resolve(fail("INVALID_CHOICE"));
+		return new Promise((resolve) => {
+			const abort = () => finish(fail("CANCELLED"));
+			const finish = (result) => {
+				if (this.pending?.finish !== finish) return;
+				this.pending = void 0;
+				signal.removeEventListener("abort", abort);
+				resolve(result);
+				render();
+			};
+			this.pending = {
+				items: items.map(({ id, label }) => ({
+					id,
+					label
+				})),
+				finish
+			};
+			signal.addEventListener("abort", abort, { once: true });
+			render();
+		});
+	}
+	advance(id) {
+		const wait = this.pending;
+		if (!wait || (wait.items.length ? !wait.items.some((i) => i.id === id) : id !== void 0)) return false;
+		wait.finish(ok(id ?? ""));
+		return true;
+	}
+	cancel() {
+		this.pending?.finish(fail("CANCELLED"));
+	}
+};
+// src/view.ts
+var groups = /* @__PURE__ */ new WeakMap();
+function createChatView(host, id) {
+	if (!valid(id)) throw new TypeError("INVALID_VIEW");
+	const group = groups.get(host) ?? { views: /* @__PURE__ */ new Map() };
+	groups.set(host, group);
+	const view = group.views.get(id) ?? new Conversation(host, id, group);
+	group.views.set(id, view);
+	return view;
+}
+var Conversation = class {
+	constructor(host, id, group) {
+		this.host = host;
+		this.id = id;
+		this.group = group;
+		this.interaction = new Interaction();
+		this.listeners = /* @__PURE__ */ new Set();
+		this.bindings = /* @__PURE__ */ new Map();
+		this.area = "full";
+		this.title = "";
+		this.background = "#f5f3f9";
+		this.disposed = false;
+		this.lastNotificationError = "";
+		this.revision = 0;
+		this.render = () => {
+			if (!this.surface) return;
+			this.surface.render({
+				area: this.area,
+				title: this.title,
+				background: this.background,
+				entries: this.history(),
+				input: this.input,
+				choices: structuredClone(this.interaction.choices),
+				typing: Array.from(this.model.typing, (id) => this.model.speakers.get(id).name)
+			});
+		};
+		this.model = new Model(host);
+	}
+	update(result) {
+		if (result.ok) this.render();
+		return result;
+	}
+	configure(options) {
+		if (this.disposed) return fail("CANCELLED");
+		if (options.background !== void 0 && !color(options.background)) return fail("INVALID_COLOR");
+		if (options.title !== void 0 && typeof options.title !== "string") return fail("INVALID_TITLE");
+		this.title = options.title ?? this.title;
+		this.background = options.background ?? this.background;
+		return this.update(ok(void 0));
+	}
+	setSpeaker(speaker) {
+		return this.disposed ? fail("CANCELLED") : this.update(this.model.speaker(speaker));
+	}
+	getSpeaker(id) {
+		const speaker = this.model.speakers.get(id);
+		return speaker && { ...speaker };
+	}
+	show(area) {
+		if (this.disposed) return fail("CANCELLED");
+		if (![
+			"full",
+			"top",
+			"bottom"
+		].includes(area)) return fail("INVALID_AREA");
+		if (!this.surface) {
+			const surface = this.host.mount?.({
+				submit: (text) => {
+					if (this.surface !== surface || this.input === void 0 || !valid(text)) return;
+					this.notify("input", { text });
+					for (const fn of [...this.listeners]) fn(text);
+				},
+				advance: (id) => {
+					if (this.surface !== surface || !this.interaction.advance(id)) return;
+					this.notify(id === void 0 ? "continue" : "choice", id === void 0 ? {} : { choiceId: id });
+				}
+			});
+			if (!surface) return fail("UNAVAILABLE");
+			this.group.active?.hide();
+			this.group.active = this;
+			this.surface = surface;
+		}
+		this.area = area;
+		return this.update(ok(void 0));
+	}
+	hide() {
+		this.revision++;
+		if (this.group.active === this) delete this.group.active;
+		this.surface?.dispose();
+		this.surface = void 0;
+		this.interaction.cancel();
+	}
+	append(line) {
+		return this.disposed ? fail("CANCELLED") : this.update(this.model.append(line));
+	}
+	say(line) {
+		return this.append({
+			...line,
+			id: this.model.allocateId()
+		});
+	}
+	divider(text) {
+		if (this.disposed) return fail("CANCELLED");
+		if (typeof text !== "string") return fail("INVALID_LINE");
+		this.model.push({
+			kind: "divider",
+			text
+		});
+		return this.update(ok(void 0));
+	}
+	typing(id, active) {
+		if (this.disposed) return fail("CANCELLED");
+		if (!this.model.speakers.has(id)) return fail("UNKNOWN_SPEAKER");
+		if (active) this.model.typing.add(id);
+		else this.model.typing.delete(id);
+		return this.update(ok(void 0));
+	}
+	async waitForContinue(signal) {
+		if (!this.surface) return fail("HIDDEN");
+		const result = await this.interaction.wait([], signal, this.render);
+		return result.ok ? ok(void 0) : result;
+	}
+	async choose(items, signal) {
+		if (!this.surface) return fail("HIDDEN");
+		if (!items?.length) return fail("INVALID_CHOICE");
+		return this.interaction.wait(items, signal, this.render);
+	}
+	setInput(enabled, placeholder = "") {
+		this.input = enabled ? placeholder : void 0;
+		this.render();
+	}
+	onInput(fn) {
+		if (!this.disposed) this.listeners.add(fn);
+		return () => {
+			this.listeners.delete(fn);
+		};
+	}
+	bindViewEvent(kind, event, port = this.host.events?.()) {
+		if (this.disposed || !port) return fail("UNAVAILABLE");
+		if (![
+			"input",
+			"choice",
+			"continue"
+		].includes(kind)) return fail("INVALID_ACTION");
+		const source = {};
+		const result = port.bind(source, event);
+		if (!result.ok) return result;
+		this.bindings.get(kind)?.off();
+		const off = () => {
+			if (this.bindings.get(kind)?.source !== source) return;
+			this.bindings.delete(kind);
+			result.value();
+		};
+		this.bindings.set(kind, {
+			source,
+			port,
+			off
+		});
+		return ok(off);
+	}
+	notify(kind, extra) {
+		this.lastNotificationError = "";
+		const bound = this.bindings.get(kind);
+		if (!bound) return;
+		const { full, unavailable } = bound.port.tryEmit(bound.source, {
+			viewId: this.id,
+			...extra
+		});
+		this.lastNotificationError = full ? "FULL" : unavailable ? "UNAVAILABLE" : "";
+		if (this.lastNotificationError) this.host.report?.(this.lastNotificationError);
+	}
+	history() {
+		return structuredClone(this.model.entries);
+	}
+	clear() {
+		this.revision++;
+		this.model.clear();
+		this.interaction.cancel();
+		this.render();
+	}
+	dispose() {
+		if (this.disposed) return;
+		this.disposed = true;
+		this.hide();
+		this.clear();
+		this.model.speakers.clear();
+		this.listeners.clear();
+		for (const binding of this.bindings.values()) binding.off();
+		this.group.views.delete(this.id);
+	}
 };
 // src/extension.ts
+var eventsKey = Symbol.for("@kubohiroya/turbowarp-events/events/v1");
+var symbolsKey = Symbol.for("@kubohiroya/turbowarp-named-values/symbols/v1");
+var lifecycle = [
+	"PROJECT_STOP_ALL",
+	"PROJECT_START",
+	"PROJECT_LOADED"
+];
+var text = (value) => String(value ?? "");
 var ChatUIExtension = class {
-	constructor(scratch, api) {
+	constructor(scratch, api, host) {
 		this.scratch = scratch;
 		this.api = api;
+		this.views = /* @__PURE__ */ new Map();
+		this.inputs = /* @__PURE__ */ new WeakMap();
+		this.selectedByThread = /* @__PURE__ */ new WeakMap();
+		this.callbacks = [];
+		this.errors = /* @__PURE__ */ new WeakMap();
+		this.waiting = /* @__PURE__ */ new Map();
+		this.versions = /* @__PURE__ */ new WeakMap();
+		this.nextId = 0;
+		this.prune = () => {
+			const threads = this.scratch.vm?.runtime.threads;
+			if (!threads || !this.waiting.size) return;
+			for (const [thread, controller] of this.waiting) if (!threads.includes(thread)) controller.abort();
+		};
+		this.reset = () => {
+			for (const controller of this.waiting.values()) controller.abort();
+			this.waiting.clear();
+			this.callbacks.splice(0).forEach((off) => off());
+			for (const view of this.views.values()) if (view === this.api) {
+				view.hide();
+				view.clear();
+			} else view.dispose();
+			this.views.clear();
+			this.inputs = /* @__PURE__ */ new WeakMap();
+			this.selectedByThread = /* @__PURE__ */ new WeakMap();
+			this.errors = /* @__PURE__ */ new WeakMap();
+		};
+		this.dispose = () => {
+			this.reset();
+			const vm = this.scratch.vm?.runtime;
+			const off = vm?.off ?? vm?.removeListener;
+			for (const name of lifecycle) off?.call(vm, name, this.reset);
+			off?.call(vm, "AFTER_EXECUTE", this.prune);
+			off?.call(vm, "RUNTIME_DISPOSED", this.dispose);
+		};
+		const vm = scratch.vm?.runtime;
+		const display = scratch.renderer ?? vm?.renderer;
+		const resolveAsset = (id) => {
+			for (const target of vm?.targets ?? []) {
+				const costume = target.getCostumes?.().find((c) => c.assetId === id);
+				if (costume?.asset?.encodeDataURI) return costume.asset.encodeDataURI();
+			}
+		};
+		this.host = host ?? (display?.addOverlay ? domHost(display, this.japanese, {}, resolveAsset) : {});
+		for (const name of lifecycle) vm?.on?.(name, this.reset);
+		vm?.on?.("AFTER_EXECUTE", this.prune);
+		vm?.on?.("RUNTIME_DISPOSED", this.dispose);
+	}
+	get japanese() {
+		return this.scratch.translate.language?.split("-")[0] === "ja";
+	}
+	opcode(local) {
+		return this.scratch.extensions.projectOpcode?.(local) ?? extensionConfig.id + "_" + local;
+	}
+	symbols() {
+		const runtime = this.scratch.vm?.runtime;
+		const symbols = runtime && Reflect.get(runtime, symbolsKey);
+		if (symbols?.registerMenu && this.provider !== symbols) {
+			this.provider = symbols;
+			symbols.registerMenu({
+				opcode: this.opcode("menu_events"),
+				field: "events",
+				use: "event"
+			});
+		}
+		return symbols;
+	}
+	id(raw) {
+		const object = typeof raw === "object" && raw !== null;
+		if (object || typeof raw === "string" && raw.startsWith("{")) {
+			const symbols = this.symbols();
+			const found = symbols?.resolve?.(raw);
+			if (symbols && found) {
+				const value = symbols.valueOf(found.id);
+				if (object || raw === value) return found.kind === "symbol" && found.use === "general" ? value : "";
+			}
+			if (object) {
+				const key = Reflect.get(raw, "$symbol");
+				return valid(key) ? "@symbol:" + key : "";
+			}
+		}
+		const value = text(raw);
+		return value.startsWith("@") ? "@" + value : value;
+	}
+	eventMenu() {
+		const symbols = this.symbols();
+		const vm = this.scratch.vm;
+		const target = vm?.editingTarget ?? vm?.runtime.getEditingTarget?.();
+		const items = target && symbols?.menuItems?.(target.id, "event");
+		return items?.length ? items : [{
+			text: this.japanese ? "イベントなし" : "(no events)",
+			value: ""
+		}];
 	}
 	getInfo() {
-		const japanese = this.scratch.translate.language?.split("-")[0] === "ja";
+		this.symbols();
+		const labels = {
+			full: "全体",
+			top: "上半分",
+			bottom: "下半分",
+			left: "左",
+			right: "右",
+			on: "表示",
+			off: "非表示",
+			input: "入力",
+			choice: "選択",
+			continue: "次へ",
+			index: "番号",
+			label: "項目",
+			id: "ID",
+			text: "本文",
+			speakerId: "話者ID",
+			name: "話者名",
+			asset: "素材",
+			alt: "代替文",
+			caption: "説明"
+		};
 		return {
 			id: extensionConfig.id,
-			name: japanese ? "会話画面" : this.scratch.translate(block_definitions_default.extensionName),
+			name: this.japanese ? "会話画面" : this.scratch.translate(block_definitions_default.extensionName),
 			docsURI: extensionConfig.docsURI,
 			blockIconURI: extensionConfig.blockIconURI,
+			menus: Object.fromEntries(Object.entries(block_definitions_default.menus).map(([name, menu]) => [name, {
+				...menu,
+				items: this.japanese && Array.isArray(menu.items) ? menu.items.map((value) => ({
+					value,
+					text: labels[value] ?? value
+				})) : menu.items
+			}])),
 			blocks: block_definitions_default.blocks.map((block) => ({
 				opcode: block.opcode,
-				blockType: this.scratch.BlockType.BOOLEAN,
-				text: japanese ? "会話画面 API に接続している" : this.scratch.translate(block.text),
-				arguments: block.arguments
+				...block.blockType === "EVENT" ? { isEdgeActivated: false } : {},
+				blockType: this.scratch.BlockType[block.blockType] ?? "event",
+				text: this.japanese ? block.ja : this.scratch.translate(block.text),
+				arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, arg]) => [name, {
+					...arg,
+					type: this.scratch.ArgumentType[arg.type]
+				}]))
 			}))
 		};
 	}
 	hasProvider() {
-		return this.api != null;
+		return !!this.api || !!this.host.mount;
+	}
+	result(thread, result) {
+		if (result.ok) this.errors.delete(thread);
+		else this.errors.set(thread, result.code);
+	}
+	lastError(_, u) {
+		return this.errors.get(u.thread) ?? "";
+	}
+	view(a, u) {
+		const view = this.views.get(this.id(a.VIEW));
+		this.result(u.thread, view ? ok(view) : fail("UNKNOWN_VIEW"));
+		return view;
+	}
+	apply(a, u, fn) {
+		const view = this.view(a, u);
+		if (view) this.result(u.thread, fn(view) ?? ok(void 0));
+	}
+	input(view, text) {
+		const runtime = this.scratch.vm?.runtime;
+		if (!runtime) return;
+		const opcode = this.opcode("whenInput");
+		const attach = (thread) => {
+			this.inputs.set(thread, {
+				view,
+				text
+			});
+			const error = this.views.get(view)?.lastNotificationError;
+			if (error) this.errors.set(thread, error);
+		};
+		const engine = runtime.getThreadExecutionPort?.();
+		if (engine && runtime.targets) {
+			for (const target of runtime.targets) for (const block of target.blocks?.getScripts() ?? []) if (target.blocks?.getBlock(block)?.opcode === opcode) attach(engine.startScript(block, target));
+		} else runtime.startHats?.(opcode)?.forEach(attach);
+	}
+	createView(a, { thread }) {
+		const key = this.id(a.VIEW);
+		if (!valid(key)) return this.result(thread, fail("INVALID_VIEW"));
+		if (!this.views.has(key)) {
+			if (this.api && this.views.size) return this.result(thread, fail("UNAVAILABLE"));
+			const view = this.api ?? createChatView(this.host, key);
+			this.views.set(key, view);
+			this.callbacks.push(view.onInput((value) => this.input(key, value)));
+		}
+		this.result(thread, ok(void 0));
+	}
+	showView(a, u) {
+		this.apply(a, u, (v) => v.show(a.AREA));
+	}
+	hideView(a, u) {
+		this.apply(a, u, (v) => this.invalidate(v, false));
+	}
+	clear(a, u) {
+		this.apply(a, u, (v) => this.invalidate(v, true));
+	}
+	revision(view) {
+		return view.revision ?? this.versions.get(view) ?? 0;
+	}
+	invalidate(view, clear) {
+		this.versions.set(view, this.revision(view) + 1);
+		if (clear) view.clear();
+		else view.hide();
+	}
+	setTitle(a, u) {
+		this.apply(a, u, (v) => v.configure({ title: text(a.TEXT) }));
+	}
+	setBackground(a, u) {
+		this.apply(a, u, (v) => v.configure({ background: text(a.COLOR) }));
+	}
+	setSpeaker(a, u) {
+		this.apply(a, u, (v) => v.setSpeaker({
+			id: this.id(a.SPEAKER),
+			name: text(a.NAME),
+			side: a.SIDE
+		}));
+	}
+	style(a, u, values) {
+		this.apply(a, u, (v) => {
+			const speaker = v.getSpeaker?.(this.id(a.SPEAKER));
+			return speaker ? v.setSpeaker({
+				...speaker,
+				...values
+			}) : fail("UNKNOWN_SPEAKER");
+		});
+	}
+	setPortrait(a, u) {
+		this.style(a, u, { portrait: text(a.ASSET) });
+	}
+	setColor(a, u) {
+		this.style(a, u, { color: text(a.COLOR) });
+	}
+	post(v, a, figure = false) {
+		const line = {
+			speakerId: this.id(a.SPEAKER),
+			text: text(a.TEXT),
+			...figure && { figure: {
+				asset: text(a.ASSET),
+				alt: text(a.ALT)
+			} }
+		};
+		return v.say?.(line) ?? v.append({
+			...line,
+			id: "auto-" + ++this.nextId
+		});
+	}
+	say(a, u) {
+		this.apply(a, u, (v) => this.post(v, a));
+	}
+	postFigure(a, u) {
+		this.apply(a, u, (v) => this.post(v, a, true));
+	}
+	appendById(a, u) {
+		this.apply(a, u, (v) => v.append({
+			id: this.id(a.ID),
+			speakerId: this.id(a.SPEAKER),
+			text: text(a.TEXT)
+		}));
+	}
+	divider(a, u) {
+		this.apply(a, u, (v) => v.divider(text(a.TEXT)));
+	}
+	typing(a, u) {
+		this.apply(a, u, (v) => v.typing(this.id(a.SPEAKER), a.STATE === "on"));
+	}
+	setInput(a, u) {
+		this.apply(a, u, (v) => v.setInput(a.STATE === "on", text(a.TEXT)));
+	}
+	inputText(_, u) {
+		return this.inputs.get(u.thread)?.text ?? "";
+	}
+	inputView(_, u) {
+		return this.inputs.get(u.thread)?.view ?? "";
+	}
+	history(a, u) {
+		const view = this.view(a, u);
+		return view ? JSON.stringify({
+			version: 1,
+			entries: view.history()
+		}) : "";
+	}
+	lines(a, u) {
+		return this.view(a, u)?.history().flatMap((entry) => entry.kind === "line" ? [entry] : []);
+	}
+	count(a, u) {
+		return this.lines(a, u)?.length ?? "";
+	}
+	lineField(a, u) {
+		const lines = this.lines(a, u);
+		if (!lines) return "";
+		const entry = lines[Number(a.INDEX) - 1];
+		if (!entry) {
+			this.errors.set(u.thread, "OUT_OF_RANGE");
+			return "";
+		}
+		const { line, speaker } = entry;
+		const fields = new Map(Object.entries({
+			text: line.text,
+			speakerId: speaker.id,
+			name: speaker.name,
+			id: line.id,
+			asset: line.figure?.asset,
+			alt: line.figure?.alt,
+			caption: line.figure?.caption
+		}));
+		if (!fields.has(text(a.FIELD))) this.errors.set(u.thread, "INVALID_FIELD");
+		return fields.get(text(a.FIELD)) ?? "";
+	}
+	bindViewEvent(a, u) {
+		this.apply(a, u, (v) => {
+			const runtime = this.scratch.vm?.runtime;
+			const port = runtime && Reflect.get(runtime, eventsKey)?.forTarget?.(u.target);
+			const kind = a.KIND;
+			const result = port && !this.api ? v.bindViewEvent(kind, a.EVENT, port) : v.bindViewEvent(kind, a.EVENT);
+			if (result.ok && this.api) this.callbacks.push(result.value);
+			return result;
+		});
+	}
+	sayAndWait(a, u) {
+		return this.wait(a, u, false);
+	}
+	choose(a, u) {
+		return this.wait(a, u, true);
+	}
+	async wait(a, u, choose) {
+		const { thread } = u;
+		const view = this.view(a, u);
+		this.selectedByThread.delete(thread);
+		if (!view) return;
+		if (this.waiting.has(thread)) return this.result(thread, fail("BUSY"));
+		const items = [a.FIRST, a.SECOND].map((value, i) => ({
+			id: String(i + 1),
+			label: text(value)
+		}));
+		const version = this.revision(view);
+		const controller = new AbortController();
+		this.waiting.set(thread, controller);
+		try {
+			if (!choose) {
+				const line = this.post(view, a);
+				if (!line.ok) return this.result(thread, line);
+			}
+			const result = choose ? await view.choose(items, controller.signal) : await view.waitForContinue(controller.signal);
+			if (this.waiting.get(thread) !== controller) return;
+			if (this.revision(view) !== version) return this.result(thread, fail("CANCELLED"));
+			this.result(thread, result);
+			if (result.ok && choose) {
+				const index = items.findIndex((item) => item.id === result.value);
+				const item = items[index];
+				if (item) this.selectedByThread.set(thread, {
+					...item,
+					index: index + 1,
+					view,
+					version
+				});
+			}
+			const error = view.lastNotificationError;
+			if (result.ok && error) this.errors.set(thread, error);
+		} finally {
+			if (this.waiting.get(thread) === controller) this.waiting.delete(thread);
+		}
+	}
+	selected(a, u) {
+		const choice = this.selectedByThread.get(u.thread);
+		if (!choice || this.revision(choice.view) !== choice.version) return "";
+		return a.PART === "index" ? choice.index : a.PART === "id" ? choice.id : choice.label;
 	}
 };
 Object.freeze({
@@ -60,8 +1436,8 @@ Object.freeze({
 	unsandboxed: extensionConfig.unsandboxed ? "required" : "not-needed"
 });
 /** The host owns the provider and registers the extension explicitly. */
-function createExtension(scratch, api) {
-	return new ChatUIExtension(scratch, api);
+function createExtension(scratch, api, host) {
+	return new ChatUIExtension(scratch, api, host);
 }
 // src/index.ts
 if (extensionConfig.unsandboxed && !Scratch.extensions.unsandboxed) throw new Error(`${extensionConfig.name} must run unsandboxed.`);

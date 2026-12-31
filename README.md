@@ -4,32 +4,43 @@
 
 English | [日本語](README.ja.md)
 
-Build offline dialogue screens with speakers, choices and text input. This is the development scaffold for [#436](https://github.com/kubohiroya/turbowarp-plus-packages/issues/436). The feature runtime is still planned.
+Build offline conversations with speakers, figures, choices and text input. This implements the [Chat UI design](https://github.com/kubohiroya/turbowarp-chat-ui/issues/1) with the provisional ID `kubohiroyachatui`. Load the standalone [27 bilingual blocks](src/block-definitions.json) unsandboxed to access the stage overlay and VM.
 
-## Current behavior
+## Example project
 
-The **Chat UI API connected?** block checks only whether the host supplied a provider. Loading `dist/turbowarp-chat-ui.js` on its own registers one block and returns false when queried. It starts no background work or network connections. The development ID `kubohiroyachatui` and opcode `hasProvider` are provisional.
+1. Create view class, place speaker t as Teacher on the left, and show class in the full area.
+2. Ask “At what temperature does water freeze?” and wait for “0 °C” or “100 °C”. Click or press the corresponding number key. Read the one-based selected index in the same script. Say and wait accepts Continue, Space or Enter.
+3. Enable input and read the submitted view ID and text in the input hat. The project decides what to display or send. With project chat, send only on input and append only confirmed posts by post ID. Events also require an explicit binding.
+4. Switching views cancels the wait and retains the last 500 entries including dividers. Line numbers exclude dividers. A repeated ID with identical content is a no-op. Changed content returns `ID_CONFLICT`. Stop, restart and project load discard the state. Nothing is automatically saved to SB3.
 
-## Build and test
-
-Use Node.js 26 and pnpm 11.28.8. The build produces the standalone extension, its manifest, and the typed ESM entry in `lib-module/`.
-
-```sh
-pnpm install --frozen-lockfile
-pnpm build
-pnpm check
-```
+View, speaker and line IDs accept general symbols from [Named Values](https://github.com/kubohiroya/turbowarp-named-values). A saved symbol value stays valid across renames. Plain IDs such as `teacher` or `teacher:Sam` stay distinct from the symbol with ID `teacher`. If external IDs could exactly match a serialized symbol value, prefix them consistently with `participant/` in both speaker and line blocks. The event menu lists event symbols for the edited target.
 
 ## Host integration
 
-After building, use the local package or its `/bundle-module` export. Importing it does not register blocks. The host supplies and owns the [draft ChatView interface](src/api.ts) implementation.
+Imports are side effect free. Create one host per runtime. Showing without a display returns `UNAVAILABLE`. Pass a host-managed single [ChatView](src/api.ts) as argument two or a multi-view host as argument three. Layout supplies an optional visible rectangle measured from the top left of the stage, occupied area callback, resize subscription and key priority.
 
 ```ts
-import {createExtension, type ChatView, type ScratchApi} from '@kubohiroya/turbowarp-chat-ui';
+import {createExtension, domHost, viewCapability, type Display, type Layout,
+  type ScratchApi} from '@kubohiroya/turbowarp-chat-ui';
 
-export function register(scratch: ScratchApi, api: ChatView) {
-  scratch.extensions.register(createExtension(scratch, api));
+export function register(scratch: ScratchApi, display: Display, layout: Layout,
+  resolveAsset: (id: string) => string | undefined) {
+  const host = domHost(display, scratch.translate.language?.startsWith('ja'), layout, resolveAsset);
+  const extension = createExtension(scratch, undefined, host);
+  scratch.extensions.register(extension);
+  return {capability: viewCapability(host), dispose: extension.dispose};
 }
+```
+
+The standalone reads costume asset IDs already in the project. Module users can provide an asset resolver. Only Base64 PNG, JPEG, GIF and WebP data URLs are accepted. Figures require alt text. No remote URLs, HTML or custom CSS are evaluated. Use `#RRGGBB` for colors and API `runs` for ruby and bold. Connect Events and Named Values for event bindings and the thread execution port for overlapping input hats.
+
+## Build and test
+
+Use Node.js 26 and pnpm 11.28.8. Run `pnpm install --frozen-lockfile` and `pnpm check`. Additional tests after building use the host package paths below. Plus Editor, lessons and packaged HTML require separate integration tests. To roll back, dispose, disconnect and restore the previous pinned versions.
+
+```sh
+SCRATCH_VM_PATH=/path/to/scratch-vm LOADER_DIR=/path/to/turbowarp-extension-loader/dist/scratch-vm node tests/input.vm.mjs
+PLAYWRIGHT_PATH=/path/to/playwright node tests/renderer.browser.mjs
 ```
 
 ## Tracking
