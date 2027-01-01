@@ -8,6 +8,87 @@
 (function (Scratch) {
   'use strict';
 
+// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.7.0/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/extension.js
+/** What every extension of the family needs to describe itself to TurboWarp. No DOM and no VM. */
+/** What an entry for bundles says about the extension before there is a host. */
+var moduleMetadata = ({ id, unsandboxed }) => Object.freeze({
+	formatVersion: 1,
+	id,
+	unsandboxed: unsandboxed ? "required" : "not-needed"
+});
+/** For a standalone script, before it registers an extension that cannot work in the sandbox. */
+function requireUnsandboxed({ extensions }, { name, unsandboxed }) {
+	if (unsandboxed && !extensions.unsandboxed) throw new Error(`${name} must run unsandboxed. When TurboWarp asks to load it, choose to run it without the sandbox.`);
+}
+var isJapanese = ({ translate }) => /^ja(?:-|$)/i.test(translate?.language ?? "");
+/** The opcode that a block has in a project, also in a bundle that renames it. */
+var projectOpcode = ({ extensions }, id, opcode) => extensions.projectOpcode?.(opcode) ?? `${id}_${opcode}`;
+/** `getInfo` without the menus, from `extension-config.json` and `block-definitions.json`. */
+function describeExtension(scratch, config, definitions, japaneseName) {
+	const japanese = isJapanese(scratch);
+	const typeIn = (types, type) => types[type];
+	return {
+		id: config.id,
+		name: japanese ? japaneseName : scratch.translate(definitions.extensionName),
+		docsURI: config.docsURI,
+		blockIconURI: config.blockIconURI,
+		blocks: definitions.blocks.map((block) => ({
+			opcode: block.opcode,
+			...block.blockType === "EVENT" ? { isEdgeActivated: false } : {},
+			...block.blockType === "LOOP" ? { branchCount: 1 } : {},
+			blockType: typeIn(scratch.BlockType, block.blockType) ?? block.blockType.toLowerCase(),
+			text: japanese ? block.ja : scratch.translate(block.text),
+			arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, argument]) => [name, {
+				...argument,
+				type: typeIn(scratch.ArgumentType, argument.type)
+			}]))
+		}))
+	};
+}
+/** Listens until the returned function is called. Does nothing without a runtime. */
+function listen(runtime, listeners) {
+	for (const [event, listener] of Object.entries(listeners)) runtime?.on?.(event, listener);
+	return () => {
+		const off = runtime?.off ?? runtime?.removeListener;
+		for (const [event, listener] of Object.entries(listeners)) off?.call(runtime, event, listener);
+	};
+}
+/**
+* For `listen`: when what belongs to one run or one project ends. The VM disposes the runtime for each project, but
+* keeps the extensions for the next one, so this is the time to forget and not to stop listening.
+*/
+var projectBoundaries = (reset) => ({
+	PROJECT_STOP_ALL: reset,
+	PROJECT_START: reset,
+	PROJECT_LOADED: reset,
+	RUNTIME_DISPOSED: reset
+});
+/**
+* Starts the scripts under a hat and gives each thread before it runs. With the Plus VM each delivery has threads of its
+* own, so what belongs to an earlier delivery stays with its scripts; elsewhere a hat that still runs starts again.
+*/
+function startHats(runtime, opcode, fields, attach) {
+	const engine = runtime.getThreadExecutionPort?.();
+	if (!engine || !runtime.targets) {
+		for (const thread of runtime.startHats?.(opcode, fields) ?? []) attach(thread);
+		return;
+	}
+	const wanted = Object.entries(fields ?? {});
+	for (const target of runtime.targets) for (const id of target.blocks?.getScripts() ?? []) {
+		const block = target.blocks?.getBlock(id);
+		if (block?.opcode !== opcode || wanted.some(([name, value]) => block.fields?.[name]?.value !== value)) continue;
+		attach(engine.startScript(id, target));
+	}
+}
+/** The two outcomes of an operation that does not throw. */
+var success = (value) => ({
+	ok: true,
+	value
+});
+var failure = (code) => ({
+	ok: false,
+	code
+});
 // src/config.ts
 var extensionConfig = Object.freeze({
 	id: "kubohiroyachatui",
@@ -20,6 +101,48 @@ var extensionConfig = Object.freeze({
 	docsURI: "https://github.com/kubohiroya/turbowarp-chat-ui#readme",
 	blockIconURI: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHJlY3Qgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4IiByeD0iMTIiIGZpbGw9IiNBRDM4NkQiLz48ZyBzdHJva2U9IndoaXRlIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMyI+PHBhdGggZD0iTTkgMTBoMzB2MjJIMjJsLTkgN3YtN0g5WiBNMTYgMThoMTZNMTYgMjRoOSIvPjwvZz48L3N2Zz4K"
 });
+// node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.7.0/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/ports.js
+/**
+* How an extension uses the symbols of Named Values and the functions of Named Functions. Those two decide who may use
+* what; nothing here repeats their rules. Ports are looked up at each use, so the order of loading does not matter.
+*/
+var SYMBOLS_PORT = Symbol.for("@kubohiroya/turbowarp-named-values/symbols/v1");
+/** Undefined without Named Values. */
+var symbolsOf = (runtime) => runtime && Reflect.get(runtime, SYMBOLS_PORT);
+/** The symbol that the value stands for, if a script of the target may use it. */
+function resolveSymbol(runtime, value, caller) {
+	return symbolsOf(runtime)?.resolveFor?.(value, caller) ?? failure("UNAVAILABLE");
+}
+/** The events that the sprite in the editor can use, for a dynamic menu. Never empty, as ScratchBlocks needs an item. */
+function eventMenu(scratch) {
+	const { vm } = scratch;
+	const runtime = vm?.runtime;
+	const target = vm?.editingTarget ?? runtime?.getEditingTarget?.();
+	const items = target && symbolsOf(runtime)?.menuItems?.(target.id, "event");
+	return items?.length ? items : [{
+		text: isJapanese(scratch) ? "イベントなし" : "(no events)",
+		value: ""
+	}];
+}
+/**
+* Registers the menus of events once with each Named Values that turns up. Call the returned function whenever the
+* blocks may be shown; it gives the port. The editor then offers to make an event from those menus.
+*/
+function eventMenus(menus, onProvider) {
+	let known;
+	return (runtime) => {
+		const port = symbolsOf(runtime);
+		if (port !== known) {
+			known = port;
+			onProvider?.(port);
+			for (const menu of menus) port?.registerMenu?.({
+				...menu,
+				use: "event"
+			});
+		}
+		return port;
+	};
+}
 var block_definitions_default = {
 	extensionName: "Chat UI",
 	blocks: [
@@ -488,14 +611,6 @@ var block_definitions_default = {
 	}
 };
 // src/model.ts
-var ok = (value) => ({
-	ok: true,
-	value
-});
-var fail = (code) => ({
-	ok: false,
-	code
-});
 var valid = (text) => typeof text === "string" && text.trim() !== "";
 var color = (value) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
 function image(host, id) {
@@ -534,9 +649,9 @@ var Model = class {
 		return id;
 	}
 	speaker(s) {
-		if (!valid(s?.id) || !valid(s.name) || !["left", "right"].includes(s.side)) return fail("INVALID_SPEAKER");
-		if (s.color !== void 0 && !color(s.color)) return fail("INVALID_COLOR");
-		if (s.portrait !== void 0 && !image(this.host, s.portrait)) return fail("UNKNOWN_ASSET");
+		if (!valid(s?.id) || !valid(s.name) || !["left", "right"].includes(s.side)) return failure("INVALID_SPEAKER");
+		if (s.color !== void 0 && !color(s.color)) return failure("INVALID_COLOR");
+		if (s.portrait !== void 0 && !image(this.host, s.portrait)) return failure("UNKNOWN_ASSET");
 		this.speakers.set(s.id, {
 			id: s.id,
 			name: s.name,
@@ -544,31 +659,31 @@ var Model = class {
 			...s.color && { color: s.color },
 			...s.portrait && { portrait: s.portrait }
 		});
-		return ok(void 0);
+		return success(void 0);
 	}
 	append(raw) {
-		if (!valid(raw?.id) || typeof raw.text !== "string") return fail("INVALID_LINE");
+		if (!valid(raw?.id) || typeof raw.text !== "string") return failure("INVALID_LINE");
 		const speaker = this.speakers.get(raw.speakerId);
-		if (!speaker) return fail("UNKNOWN_SPEAKER");
+		if (!speaker) return failure("UNKNOWN_SPEAKER");
 		const line = {
 			id: raw.id,
 			speakerId: raw.speakerId,
 			text: raw.text
 		};
 		if (raw.runs !== void 0) {
-			if (!Array.isArray(raw.runs)) return fail("INVALID_RUN");
+			if (!Array.isArray(raw.runs)) return failure("INVALID_RUN");
 			const runs = [];
 			for (const rawRun of raw.runs) {
 				const run = cleanRun(rawRun);
-				if (!run) return fail("INVALID_RUN");
+				if (!run) return failure("INVALID_RUN");
 				runs.push(run);
 			}
 			line.runs = runs;
 		}
 		const f = raw.figure;
 		if (f !== void 0) {
-			if (!valid(f?.alt) || f.caption !== void 0 && typeof f.caption !== "string") return fail("INVALID_FIGURE");
-			if (!image(this.host, f.asset)) return fail("UNKNOWN_ASSET");
+			if (!valid(f?.alt) || f.caption !== void 0 && typeof f.caption !== "string") return failure("INVALID_FIGURE");
+			if (!image(this.host, f.asset)) return failure("UNKNOWN_ASSET");
 			line.figure = {
 				asset: f.asset,
 				alt: f.alt,
@@ -577,7 +692,7 @@ var Model = class {
 		}
 		const key = JSON.stringify(line);
 		const old = this.ids.get(line.id);
-		if (old !== void 0) return old === key ? ok(void 0) : fail("ID_CONFLICT");
+		if (old !== void 0) return old === key ? success(void 0) : failure("ID_CONFLICT");
 		this.ids.set(line.id, key);
 		this.push({
 			kind: "line",
@@ -585,7 +700,7 @@ var Model = class {
 			speaker: { ...speaker }
 		});
 		this.typing.delete(line.speakerId);
-		return ok(void 0);
+		return success(void 0);
 	}
 	push(entry) {
 		this.entries.push(entry);
@@ -887,11 +1002,11 @@ var Interaction = class {
 		return this.pending?.items;
 	}
 	wait(items, signal, render) {
-		if (signal.aborted) return Promise.resolve(fail("CANCELLED"));
-		if (this.pending) return Promise.resolve(fail("BUSY"));
-		if (!Array.isArray(items) || items.some((item) => !valid(item?.id) || !valid(item.label)) || new Set(items.map((item) => item.id)).size !== items.length) return Promise.resolve(fail("INVALID_CHOICE"));
+		if (signal.aborted) return Promise.resolve(failure("CANCELLED"));
+		if (this.pending) return Promise.resolve(failure("BUSY"));
+		if (!Array.isArray(items) || items.some((item) => !valid(item?.id) || !valid(item.label)) || new Set(items.map((item) => item.id)).size !== items.length) return Promise.resolve(failure("INVALID_CHOICE"));
 		return new Promise((resolve) => {
-			const abort = () => finish(fail("CANCELLED"));
+			const abort = () => finish(failure("CANCELLED"));
 			const finish = (result) => {
 				if (this.pending?.finish !== finish) return;
 				this.pending = void 0;
@@ -913,11 +1028,11 @@ var Interaction = class {
 	advance(id) {
 		const wait = this.pending;
 		if (!wait || (wait.items.length ? !wait.items.some((i) => i.id === id) : id !== void 0)) return false;
-		wait.finish(ok(id ?? ""));
+		wait.finish(success(id ?? ""));
 		return true;
 	}
 	cancel() {
-		this.pending?.finish(fail("CANCELLED"));
+		this.pending?.finish(failure("CANCELLED"));
 	}
 };
 // src/view.ts
@@ -963,27 +1078,27 @@ var Conversation = class {
 		return result;
 	}
 	configure(options) {
-		if (this.disposed) return fail("CANCELLED");
-		if (options.background !== void 0 && !color(options.background)) return fail("INVALID_COLOR");
-		if (options.title !== void 0 && typeof options.title !== "string") return fail("INVALID_TITLE");
+		if (this.disposed) return failure("CANCELLED");
+		if (options.background !== void 0 && !color(options.background)) return failure("INVALID_COLOR");
+		if (options.title !== void 0 && typeof options.title !== "string") return failure("INVALID_TITLE");
 		this.title = options.title ?? this.title;
 		this.background = options.background ?? this.background;
-		return this.update(ok(void 0));
+		return this.update(success(void 0));
 	}
 	setSpeaker(speaker) {
-		return this.disposed ? fail("CANCELLED") : this.update(this.model.speaker(speaker));
+		return this.disposed ? failure("CANCELLED") : this.update(this.model.speaker(speaker));
 	}
 	getSpeaker(id) {
 		const speaker = this.model.speakers.get(id);
 		return speaker && { ...speaker };
 	}
 	show(area) {
-		if (this.disposed) return fail("CANCELLED");
+		if (this.disposed) return failure("CANCELLED");
 		if (![
 			"full",
 			"top",
 			"bottom"
-		].includes(area)) return fail("INVALID_AREA");
+		].includes(area)) return failure("INVALID_AREA");
 		if (!this.surface) {
 			const surface = this.host.mount?.({
 				submit: (text) => {
@@ -996,13 +1111,13 @@ var Conversation = class {
 					this.notify(id === void 0 ? "continue" : "choice", id === void 0 ? {} : { choiceId: id });
 				}
 			});
-			if (!surface) return fail("UNAVAILABLE");
+			if (!surface) return failure("UNAVAILABLE");
 			this.group.active?.hide();
 			this.group.active = this;
 			this.surface = surface;
 		}
 		this.area = area;
-		return this.update(ok(void 0));
+		return this.update(success(void 0));
 	}
 	hide() {
 		this.revision++;
@@ -1012,7 +1127,7 @@ var Conversation = class {
 		this.interaction.cancel();
 	}
 	append(line) {
-		return this.disposed ? fail("CANCELLED") : this.update(this.model.append(line));
+		return this.disposed ? failure("CANCELLED") : this.update(this.model.append(line));
 	}
 	say(line) {
 		return this.append({
@@ -1021,29 +1136,29 @@ var Conversation = class {
 		});
 	}
 	divider(text) {
-		if (this.disposed) return fail("CANCELLED");
-		if (typeof text !== "string") return fail("INVALID_LINE");
+		if (this.disposed) return failure("CANCELLED");
+		if (typeof text !== "string") return failure("INVALID_LINE");
 		this.model.push({
 			kind: "divider",
 			text
 		});
-		return this.update(ok(void 0));
+		return this.update(success(void 0));
 	}
 	typing(id, active) {
-		if (this.disposed) return fail("CANCELLED");
-		if (!this.model.speakers.has(id)) return fail("UNKNOWN_SPEAKER");
+		if (this.disposed) return failure("CANCELLED");
+		if (!this.model.speakers.has(id)) return failure("UNKNOWN_SPEAKER");
 		if (active) this.model.typing.add(id);
 		else this.model.typing.delete(id);
-		return this.update(ok(void 0));
+		return this.update(success(void 0));
 	}
 	async waitForContinue(signal) {
-		if (!this.surface) return fail("HIDDEN");
+		if (!this.surface) return failure("HIDDEN");
 		const result = await this.interaction.wait([], signal, this.render);
-		return result.ok ? ok(void 0) : result;
+		return result.ok ? success(void 0) : result;
 	}
 	async choose(items, signal) {
-		if (!this.surface) return fail("HIDDEN");
-		if (!items?.length) return fail("INVALID_CHOICE");
+		if (!this.surface) return failure("HIDDEN");
+		if (!items?.length) return failure("INVALID_CHOICE");
 		return this.interaction.wait(items, signal, this.render);
 	}
 	setInput(enabled, placeholder = "") {
@@ -1057,12 +1172,12 @@ var Conversation = class {
 		};
 	}
 	bindViewEvent(kind, event, port = this.host.events?.()) {
-		if (this.disposed || !port) return fail("UNAVAILABLE");
+		if (this.disposed || !port) return failure("UNAVAILABLE");
 		if (![
 			"input",
 			"choice",
 			"continue"
-		].includes(kind)) return fail("INVALID_ACTION");
+		].includes(kind)) return failure("INVALID_ACTION");
 		const source = {};
 		const result = port.bind(source, event);
 		if (!result.ok) return result;
@@ -1077,7 +1192,7 @@ var Conversation = class {
 			port,
 			off
 		});
-		return ok(off);
+		return success(off);
 	}
 	notify(kind, extra) {
 		this.lastNotificationError = "";
@@ -1119,13 +1234,6 @@ var Conversation = class {
 };
 // src/extension.ts
 var eventsKey = Symbol.for("@kubohiroya/turbowarp-events/events/v1");
-var symbolsKey = Symbol.for("@kubohiroya/turbowarp-named-values/symbols/v1");
-var lifecycle = [
-	"PROJECT_STOP_ALL",
-	"PROJECT_START",
-	"PROJECT_LOADED",
-	"RUNTIME_DISPOSED"
-];
 var text = (value) => String(value ?? "");
 var ChatUIExtension = class {
 	constructor(scratch, api, host) {
@@ -1139,6 +1247,7 @@ var ChatUIExtension = class {
 		this.waiting = /* @__PURE__ */ new Map();
 		this.versions = /* @__PURE__ */ new WeakMap();
 		this.nextId = 0;
+		this.stop = () => void 0;
 		this.prune = () => {
 			const threads = this.scratch.vm?.runtime.threads;
 			if (!threads || !this.waiting.size) return;
@@ -1162,11 +1271,12 @@ var ChatUIExtension = class {
 		};
 		this.dispose = () => {
 			this.reset();
-			const vm = this.scratch.vm?.runtime;
-			const off = vm?.off ?? vm?.removeListener;
-			for (const name of lifecycle) off?.call(vm, name, this.reset);
-			off?.call(vm, "AFTER_EXECUTE", this.prune);
+			this.stop();
 		};
+		this.menus = eventMenus([{
+			opcode: this.opcode("menu_events"),
+			field: "events"
+		}]);
 		const vm = scratch.vm?.runtime;
 		const display = scratch.renderer ?? vm?.renderer;
 		const resolveAsset = (id) => {
@@ -1176,37 +1286,32 @@ var ChatUIExtension = class {
 			}
 		};
 		this.host = host ?? (display?.addOverlay ? domHost(display, this.japanese, {}, resolveAsset) : {});
-		for (const name of lifecycle) vm?.on?.(name, this.reset);
-		vm?.on?.("AFTER_EXECUTE", this.prune);
+		this.stop = listen(vm, {
+			...projectBoundaries(this.reset),
+			AFTER_EXECUTE: this.prune
+		});
 	}
 	get japanese() {
-		return this.scratch.translate.language?.split("-")[0] === "ja";
+		return isJapanese(this.scratch);
 	}
 	opcode(local) {
-		return this.scratch.extensions.projectOpcode?.(local) ?? extensionConfig.id + "_" + local;
+		return projectOpcode(this.scratch, extensionConfig.id, local);
 	}
-	symbols() {
-		const runtime = this.scratch.vm?.runtime;
-		const symbols = runtime && Reflect.get(runtime, symbolsKey);
-		if (symbols?.registerMenu && this.provider !== symbols) {
-			this.provider = symbols;
-			symbols.registerMenu({
-				opcode: this.opcode("menu_events"),
-				field: "events",
-				use: "event"
-			});
-		}
-		return symbols;
-	}
-	id(raw) {
+	/** What a script gives as an ID. Menu syntax such as "id:name" is also a valid external ID, so it stays as it is. */
+	id(raw, { target }) {
 		const object = typeof raw === "object" && raw !== null;
 		if (object || typeof raw === "string" && raw.startsWith("{")) {
-			const symbols = this.symbols();
-			const found = symbols?.resolve?.(raw);
-			if (symbols && found) {
-				const value = symbols.valueOf(found.id);
-				if (object || raw === value) return found.kind === "symbol" && found.use === "general" ? value : "";
-			}
+			const runtime = this.scratch.vm?.runtime;
+			const found = resolveSymbol(runtime, raw, {
+				callerTargetId: target?.id ?? "",
+				use: "general"
+			});
+			if (found.ok) return symbolsOf(runtime)?.valueOf(found.value.id) ?? "";
+			if (![
+				"UNAVAILABLE",
+				"INVALID_SYMBOL",
+				"NOT_FOUND"
+			].includes(found.code)) return "";
 			if (object) {
 				const key = Reflect.get(raw, "$symbol");
 				return valid(key) ? "@symbol:" + key : "";
@@ -1216,17 +1321,11 @@ var ChatUIExtension = class {
 		return value.startsWith("@") ? "@" + value : value;
 	}
 	eventMenu() {
-		const symbols = this.symbols();
-		const vm = this.scratch.vm;
-		const target = vm?.editingTarget ?? vm?.runtime.getEditingTarget?.();
-		const items = target && symbols?.menuItems?.(target.id, "event");
-		return items?.length ? items : [{
-			text: this.japanese ? "イベントなし" : "(no events)",
-			value: ""
-		}];
+		this.menus(this.scratch.vm?.runtime);
+		return eventMenu(this.scratch);
 	}
 	getInfo() {
-		this.symbols();
+		this.menus(this.scratch.vm?.runtime);
 		const labels = {
 			full: "全体",
 			top: "上半分",
@@ -1249,27 +1348,14 @@ var ChatUIExtension = class {
 			caption: "説明"
 		};
 		return {
-			id: extensionConfig.id,
-			name: this.japanese ? "会話画面" : this.scratch.translate(block_definitions_default.extensionName),
-			docsURI: extensionConfig.docsURI,
-			blockIconURI: extensionConfig.blockIconURI,
+			...describeExtension(this.scratch, extensionConfig, block_definitions_default, "会話画面"),
 			menus: Object.fromEntries(Object.entries(block_definitions_default.menus).map(([name, menu]) => [name, {
 				...menu,
 				items: this.japanese && Array.isArray(menu.items) ? menu.items.map((value) => ({
 					value,
 					text: labels[value] ?? value
 				})) : menu.items
-			}])),
-			blocks: block_definitions_default.blocks.map((block) => ({
-				opcode: block.opcode,
-				...block.blockType === "EVENT" ? { isEdgeActivated: false } : {},
-				blockType: this.scratch.BlockType[block.blockType] ?? "event",
-				text: this.japanese ? block.ja : this.scratch.translate(block.text),
-				arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, arg]) => [name, {
-					...arg,
-					type: this.scratch.ArgumentType[arg.type]
-				}]))
-			}))
+			}]))
 		};
 	}
 	hasProvider() {
@@ -1283,13 +1369,13 @@ var ChatUIExtension = class {
 		return this.errors.get(u.thread) ?? "";
 	}
 	view(a, u) {
-		const view = this.views.get(this.id(a.VIEW));
-		this.result(u.thread, view ? ok(view) : fail("UNKNOWN_VIEW"));
+		const view = this.views.get(this.id(a.VIEW, u));
+		this.result(u.thread, view ? success(view) : failure("UNKNOWN_VIEW"));
 		return view;
 	}
 	apply(a, u, fn) {
 		const view = this.view(a, u);
-		if (view) this.result(u.thread, fn(view) ?? ok(void 0));
+		if (view) this.result(u.thread, fn(view) ?? success(void 0));
 	}
 	input(view, text) {
 		const runtime = this.scratch.vm?.runtime;
@@ -1303,21 +1389,19 @@ var ChatUIExtension = class {
 			const error = this.views.get(view)?.lastNotificationError;
 			if (error) this.errors.set(thread, error);
 		};
-		const engine = runtime.getThreadExecutionPort?.();
-		if (engine && runtime.targets) {
-			for (const target of runtime.targets) for (const block of target.blocks?.getScripts() ?? []) if (target.blocks?.getBlock(block)?.opcode === opcode) attach(engine.startScript(block, target));
-		} else runtime.startHats?.(opcode)?.forEach(attach);
+		startHats(runtime, opcode, void 0, attach);
 	}
-	createView(a, { thread }) {
-		const key = this.id(a.VIEW);
-		if (!valid(key)) return this.result(thread, fail("INVALID_VIEW"));
+	createView(a, u) {
+		const { thread } = u;
+		const key = this.id(a.VIEW, u);
+		if (!valid(key)) return this.result(thread, failure("INVALID_VIEW"));
 		if (!this.views.has(key)) {
-			if (this.api && this.views.size) return this.result(thread, fail("UNAVAILABLE"));
+			if (this.api && this.views.size) return this.result(thread, failure("UNAVAILABLE"));
 			const view = this.api ?? createChatView(this.host, key);
 			this.views.set(key, view);
 			this.callbacks.push(view.onInput((value) => this.input(key, value)));
 		}
-		this.result(thread, ok(void 0));
+		this.result(thread, success(void 0));
 	}
 	showView(a, u) {
 		this.apply(a, u, (v) => v.show(a.AREA));
@@ -1344,18 +1428,18 @@ var ChatUIExtension = class {
 	}
 	setSpeaker(a, u) {
 		this.apply(a, u, (v) => v.setSpeaker({
-			id: this.id(a.SPEAKER),
+			id: this.id(a.SPEAKER, u),
 			name: text(a.NAME),
 			side: a.SIDE
 		}));
 	}
 	style(a, u, values) {
 		this.apply(a, u, (v) => {
-			const speaker = v.getSpeaker?.(this.id(a.SPEAKER));
+			const speaker = v.getSpeaker?.(this.id(a.SPEAKER, u));
 			return speaker ? v.setSpeaker({
 				...speaker,
 				...values
-			}) : fail("UNKNOWN_SPEAKER");
+			}) : failure("UNKNOWN_SPEAKER");
 		});
 	}
 	setPortrait(a, u) {
@@ -1364,9 +1448,9 @@ var ChatUIExtension = class {
 	setColor(a, u) {
 		this.style(a, u, { color: text(a.COLOR) });
 	}
-	post(v, a, figure = false) {
+	post(v, a, u, figure = false) {
 		const line = {
-			speakerId: this.id(a.SPEAKER),
+			speakerId: this.id(a.SPEAKER, u),
 			text: text(a.TEXT),
 			...figure && { figure: {
 				asset: text(a.ASSET),
@@ -1379,15 +1463,15 @@ var ChatUIExtension = class {
 		});
 	}
 	say(a, u) {
-		this.apply(a, u, (v) => this.post(v, a));
+		this.apply(a, u, (v) => this.post(v, a, u));
 	}
 	postFigure(a, u) {
-		this.apply(a, u, (v) => this.post(v, a, true));
+		this.apply(a, u, (v) => this.post(v, a, u, true));
 	}
 	appendById(a, u) {
 		this.apply(a, u, (v) => v.append({
-			id: this.id(a.ID),
-			speakerId: this.id(a.SPEAKER),
+			id: this.id(a.ID, u),
+			speakerId: this.id(a.SPEAKER, u),
 			text: text(a.TEXT)
 		}));
 	}
@@ -1395,7 +1479,7 @@ var ChatUIExtension = class {
 		this.apply(a, u, (v) => v.divider(text(a.TEXT)));
 	}
 	typing(a, u) {
-		this.apply(a, u, (v) => v.typing(this.id(a.SPEAKER), a.STATE === "on"));
+		this.apply(a, u, (v) => v.typing(this.id(a.SPEAKER, u), a.STATE === "on"));
 	}
 	setInput(a, u) {
 		this.apply(a, u, (v) => v.setInput(a.STATE === "on", text(a.TEXT)));
@@ -1461,7 +1545,7 @@ var ChatUIExtension = class {
 		const view = this.view(a, u);
 		this.selectedByThread.delete(thread);
 		if (!view) return;
-		if (this.waiting.has(thread)) return this.result(thread, fail("BUSY"));
+		if (this.waiting.has(thread)) return this.result(thread, failure("BUSY"));
 		const items = [a.FIRST, a.SECOND].map((value, i) => ({
 			id: String(i + 1),
 			label: text(value)
@@ -1471,12 +1555,12 @@ var ChatUIExtension = class {
 		this.waiting.set(thread, controller);
 		try {
 			if (!choose) {
-				const line = this.post(view, a);
+				const line = this.post(view, a, u);
 				if (!line.ok) return this.result(thread, line);
 			}
 			const result = choose ? await view.choose(items, controller.signal) : await view.waitForContinue(controller.signal);
 			if (this.waiting.get(thread) !== controller) return;
-			if (this.revision(view) !== version) return this.result(thread, fail("CANCELLED"));
+			if (this.revision(view) !== version) return this.result(thread, failure("CANCELLED"));
 			this.result(thread, result);
 			if (result.ok && choose) {
 				const index = items.findIndex((item) => item.id === result.value);
@@ -1500,17 +1584,13 @@ var ChatUIExtension = class {
 		return a.PART === "index" ? choice.index : a.PART === "id" ? choice.id : choice.label;
 	}
 };
-Object.freeze({
-	formatVersion: 1,
-	id: extensionConfig.id,
-	unsandboxed: extensionConfig.unsandboxed ? "required" : "not-needed"
-});
+moduleMetadata(extensionConfig);
 /** The host owns the provider and registers the extension explicitly. */
 function createExtension(scratch, api, host) {
 	return new ChatUIExtension(scratch, api, host);
 }
 // src/index.ts
-if (extensionConfig.unsandboxed && !Scratch.extensions.unsandboxed) throw new Error(`${extensionConfig.name} must run unsandboxed.`);
+requireUnsandboxed(Scratch, extensionConfig);
 Scratch.extensions.register(createExtension(Scratch));
 
 })(Scratch);
