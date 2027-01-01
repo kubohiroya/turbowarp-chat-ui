@@ -1,5 +1,5 @@
-export const ok = (value) => ({ ok: true, value });
-export const fail = (code) => ({ ok: false, code });
+import { failure as fail, success as ok } from '@kubohiroya/turbowarp-runtime-adapter/extension';
+export { fail, ok };
 export const valid = (text) => typeof text === 'string' && text.trim() !== '';
 export const color = (value) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 export function image(host, id) {

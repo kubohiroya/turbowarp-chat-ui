@@ -1,7 +1,7 @@
+import {failure as fail, success as ok} from '@kubohiroya/turbowarp-runtime-adapter/extension';
 import type {ChatHost, Entry, Line, Result, Run, Speaker} from './api.js';
 
-export const ok = <T>(value: T) => ({ok: true as const, value});
-export const fail = (code: string) => ({ok: false as const, code});
+export {fail, ok};
 export const valid = (text: unknown): text is string => typeof text === 'string' && text.trim() !== '';
 export const color = (value: string) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 export function image(host: ChatHost, id: string) {

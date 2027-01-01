@@ -91,13 +91,15 @@ it('uses the current Named Values script identity, distinct from event and liter
   const event = {id:'y', kind:'symbol', use:'event', name:'Update'};
   const registerMenu = vi.fn();
   const menuItems = vi.fn(() => [{text:event.name, value:event.id + ':' + event.name}]);
-  const resolve = vi.fn((raw: unknown) => {
-    if (raw === valueOf('x') || (raw && typeof raw === 'object' && Reflect.get(raw,'$symbol') === 'x')) return general;
-    if (raw === valueOf('y')) return event;
+  const resolveFor = vi.fn((raw: unknown, {callerTargetId, use}: {callerTargetId: string; use?: string}) => {
+    const key = raw && typeof raw === 'object' ? Reflect.get(raw,'$symbol') : typeof raw === 'string' && raw.startsWith('{"') ? JSON.parse(raw).$symbol : undefined;
+    const value = [general,event].find(({id}) => id === key);
+    const code = !key ? 'INVALID_SYMBOL' : !value ? 'NOT_FOUND' : callerTargetId !== 'sprite' ? 'OUT_OF_SCOPE' : value.use !== use ? 'WRONG_USE' : '';
+    return code ? {ok:false,code} : {ok:true,value};
   });
   expect(ext.eventMenu()[0]?.value).toBe('');
   Reflect.set(runtime, Symbol.for('@kubohiroya/turbowarp-named-values/symbols/v1'),
-    {valueOf, registerMenu, menuItems, resolve});
+    {valueOf, registerMenu, menuItems, resolveFor});
   expect(ext.eventMenu()).toEqual([{text:'Update',value:'y:Update'}]);
   expect(menuItems).toHaveBeenCalledWith('sprite','event');
   const args = {VIEW:valueOf('x'), SPEAKER:{$symbol:'x'}, ID:valueOf('x'), NAME:'Teacher', SIDE:'left', TEXT:'ok'};
@@ -112,10 +114,15 @@ it('uses the current Named Values script identity, distinct from event and liter
   for (const SPEAKER of ['x','x:Teacher','Teacher','@symbol:x']) {
     ext.say({...args,SPEAKER},u);
     expect(ext.lastError({},u)).toBe('UNKNOWN_SPEAKER');
-    expect(resolve).not.toHaveBeenCalledWith(SPEAKER);
+    expect(resolveFor).not.toHaveBeenCalledWith(SPEAKER, expect.anything());
   }
   ext.setSpeaker({...args,SPEAKER:valueOf('y')},u);
   expect(ext.lastError({},u)).toBe('INVALID_SPEAKER');
+  // Named Values decides which sprite may use a symbol.
+  ext.setSpeaker({...args,VIEW:'v'},{...u,target:{id:'other'}});
+  expect(ext.lastError({},u)).toBe('UNKNOWN_VIEW');
+  ext.createView(args,{...u,target:{id:'other'}});
+  expect(ext.lastError({},u)).toBe('INVALID_VIEW');
   expect(registerMenu).toHaveBeenCalledTimes(1);
   ext.dispose();
 });

@@ -17,24 +17,21 @@ export declare class ChatUIExtension implements TurboWarpExtension {
     private waiting;
     private versions;
     private nextId;
-    private provider?;
+    private readonly menus;
+    private stop;
     constructor(scratch: ScratchApi, api?: ChatView | undefined, host?: ChatHost);
     private prune;
     private reset;
     dispose: () => void;
     private get japanese();
     private opcode;
-    private symbols;
+    /** What a script gives as an ID. Menu syntax such as "id:name" is also a valid external ID, so it stays as it is. */
     private id;
     eventMenu(): {
         text: string;
         value: string;
     }[];
     getInfo(): {
-        id: string;
-        name: string;
-        docsURI: string;
-        blockIconURI: string;
         menus: {
             [k: string]: {
                 items: string | string[] | {
@@ -80,21 +77,15 @@ export declare class ChatUIExtension implements TurboWarpExtension {
                 acceptReporters: boolean;
             };
         };
+        id: string;
+        name: string;
+        docsURI: string | undefined;
+        blockIconURI: string | undefined;
         blocks: {
             blockType: string;
             text: string;
-            arguments: {
-                [k: string]: {
-                    type: string;
-                    defaultValue: string;
-                } | {
-                    type: string;
-                    menu: string;
-                } | {
-                    type: string;
-                    defaultValue: number;
-                };
-            };
+            arguments: Record<string, import("@kubohiroya/turbowarp-runtime-adapter/extension").DescribedArgument>;
+            branchCount?: number;
             isEdgeActivated?: boolean;
             opcode: string;
         }[];
@@ -105,7 +96,7 @@ export declare class ChatUIExtension implements TurboWarpExtension {
     private view;
     private apply;
     private input;
-    createView(a: Args, { thread }: Utility): void;
+    createView(a: Args, u: Utility): void;
     showView(a: Args, u: Utility): void;
     hideView(a: Args, u: Utility): void;
     clear(a: Args, u: Utility): void;
