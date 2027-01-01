@@ -42,7 +42,7 @@ The VM retains registered extensions across `vm.clear()`. On `RUNTIME_DISPOSED`,
 
 ## Build and test
 
-Use Node.js 26 and pnpm 11.28.8. Run `pnpm install --frozen-lockfile` and `pnpm check`. Additional tests after building use the host package paths below. Plus Editor, lessons and packaged HTML require separate integration tests. To roll back, dispose, disconnect and restore the previous pinned versions.
+Use Node.js 26 and pnpm 12.31.0. Run `pnpm install --frozen-lockfile` and `pnpm check`. Additional tests after building use the host package paths below. Plus Editor, lessons and packaged HTML require separate integration tests. To roll back, dispose, disconnect and restore the previous pinned versions.
 
 ```sh
 SCRATCH_VM_PATH=/path/to/scratch-vm LOADER_DIR=/path/to/turbowarp-extension-loader/dist/scratch-vm node tests/input.vm.mjs

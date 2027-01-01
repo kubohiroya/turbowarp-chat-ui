@@ -42,7 +42,7 @@ VM は `vm.clear()` 後も登録済みの拡張を再利用します。`RUNTIME_
 
 ## ビルドと検証
 
-Node.js 26 と pnpm 11.28.8 で `pnpm install --frozen-lockfile` と `pnpm check` を実行します。下記はビルド後の追加試験です。ホスト側のパッケージへのパスを指定します。Plus Editor と配布 HTML、教材への結線は別途検証します。切り戻す場合は dispose して結線と固定版を戻してください。
+Node.js 26 と pnpm 12.31.0 で `pnpm install --frozen-lockfile` と `pnpm check` を実行します。下記はビルド後の追加試験です。ホスト側のパッケージへのパスを指定します。Plus Editor と配布 HTML、教材への結線は別途検証します。切り戻す場合は dispose して結線と固定版を戻してください。
 
 ```sh
 SCRATCH_VM_PATH=/path/to/scratch-vm LOADER_DIR=/path/to/turbowarp-extension-loader/dist/scratch-vm node tests/input.vm.mjs
