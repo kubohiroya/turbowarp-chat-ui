@@ -1,6 +1,6 @@
 {
   "name": "@kubohiroya/turbowarp-chat-ui",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Build offline dialogue screens with speakers, choices and text input.",
   "author": {
     "name": "Hiroya Kubo",
