@@ -30,6 +30,7 @@ export function domHost(display: Display, japanese = false, layout: Layout = {},
     }
     const root = node('section', 'position:absolute;display:flex;flex-direction:column;isolation:isolate;overflow:hidden;pointer-events:auto;color:#28253a;font:14px/1.45 system-ui,sans-serif;overflow-wrap:anywhere');
     root.tabIndex = -1;
+    root.dataset.twChatUi = '';
     const header = node('header', 'background:#3a3153;color:white;font-weight:700;padding:6px 14px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;flex:none');
     const log = node('div', 'flex:1;overflow:auto;overscroll-behavior:contain;padding:10px 14px;min-height:0;user-select:text');
     log.setAttribute('role', 'log');
@@ -176,11 +177,19 @@ export function domHost(display: Display, japanese = false, layout: Layout = {},
         actions.advance(choice?.id);
       }
     };
+    // The stage frame crops a centred drawing. Its clip is independent of the overlay scale.
+    const stage = layout.visible ? null : root.closest<HTMLElement>('[data-gui-stage]');
+    const stageClip = (width: number, height: number): Rect => {
+      const clip = stage?.dataset.plusStageClip;
+      if (clip === undefined) return {x:0, y:0, width, height};
+      const [x = NaN, y = NaN, w = NaN, h = NaN] = clip.split(' ').map(Number);
+      return {x:x * width, y:y * height, width:w * width, height:h * height};
+    };
     const resize = () => {
       if (!active || !scene) return;
       const width = root.parentElement?.clientWidth || 480;
       const height = root.parentElement?.clientHeight || 360;
-      const visible = layout.visible?.() ?? {x:0, y:0, width, height};
+      const visible = layout.visible?.() ?? stageClip(width, height);
       const x = Math.max(0, visible.x);
       const y = Math.max(0, visible.y);
       const w = Math.min(width, visible.x + visible.width) - x;
@@ -200,6 +209,8 @@ export function domHost(display: Display, japanese = false, layout: Layout = {},
       Object.assign(root.style, {display:'flex', left:x+'px', top:rect.y+'px', width:w+'px', height:rect.height+'px'});
       layout.occupied?.({...rect});
     };
+    const clipObserver = stage ? new MutationObserver(resize) : undefined;
+    if (stage) clipObserver?.observe(stage, {attributes:true, attributeFilter:['data-plus-stage-clip']});
     const off = layout.onResize?.(resize);
     const observer = !layout.onResize && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : undefined;
     if (root.parentElement) observer?.observe(root.parentElement);
@@ -252,6 +263,7 @@ export function domHost(display: Display, japanese = false, layout: Layout = {},
       dispose() {
         active = false;
         observer?.disconnect();
+        clipObserver?.disconnect();
         off?.();
         display.removeOverlay(root);
         if (occupied) layout.occupied?.(null);

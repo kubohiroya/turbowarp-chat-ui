@@ -731,6 +731,7 @@ function domHost(display, japanese = false, layout = {}, assets) {
 		}
 		const root = node("section", "position:absolute;display:flex;flex-direction:column;isolation:isolate;overflow:hidden;pointer-events:auto;color:#28253a;font:14px/1.45 system-ui,sans-serif;overflow-wrap:anywhere");
 		root.tabIndex = -1;
+		root.dataset.twChatUi = "";
 		const header = node("header", "background:#3a3153;color:white;font-weight:700;padding:6px 14px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;flex:none");
 		const log = node("div", "flex:1;overflow:auto;overscroll-behavior:contain;padding:10px 14px;min-height:0;user-select:text");
 		log.setAttribute("role", "log");
@@ -886,16 +887,28 @@ function domHost(display, japanese = false, layout = {}, assets) {
 				actions.advance(choice?.id);
 			}
 		};
-		const resize = () => {
-			if (!active || !scene) return;
-			const width = root.parentElement?.clientWidth || 480;
-			const height = root.parentElement?.clientHeight || 360;
-			const visible = layout.visible?.() ?? {
+		const stage = layout.visible ? null : root.closest("[data-gui-stage]");
+		const stageClip = (width, height) => {
+			const clip = stage?.dataset.plusStageClip;
+			if (clip === void 0) return {
 				x: 0,
 				y: 0,
 				width,
 				height
 			};
+			const [x = NaN, y = NaN, w = NaN, h = NaN] = clip.split(" ").map(Number);
+			return {
+				x: x * width,
+				y: y * height,
+				width: w * width,
+				height: h * height
+			};
+		};
+		const resize = () => {
+			if (!active || !scene) return;
+			const width = root.parentElement?.clientWidth || 480;
+			const height = root.parentElement?.clientHeight || 360;
+			const visible = layout.visible?.() ?? stageClip(width, height);
 			const x = Math.max(0, visible.x);
 			const y = Math.max(0, visible.y);
 			const w = Math.min(width, visible.x + visible.width) - x;
@@ -930,6 +943,11 @@ function domHost(display, japanese = false, layout = {}, assets) {
 			});
 			layout.occupied?.({ ...rect });
 		};
+		const clipObserver = stage ? new MutationObserver(resize) : void 0;
+		if (stage) clipObserver?.observe(stage, {
+			attributes: true,
+			attributeFilter: ["data-plus-stage-clip"]
+		});
 		const off = layout.onResize?.(resize);
 		const observer = !layout.onResize && typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : void 0;
 		if (root.parentElement) observer?.observe(root.parentElement);
@@ -988,6 +1006,7 @@ function domHost(display, japanese = false, layout = {}, assets) {
 			dispose() {
 				active = false;
 				observer?.disconnect();
+				clipObserver?.disconnect();
 				off?.();
 				display.removeOverlay(root);
 				if (occupied) layout.occupied?.(null);

@@ -12,7 +12,10 @@ try {
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.href === 'https://lesson.test/') return route.fulfill({contentType:'text/html',
-      body:'<body style="position:relative;margin:0;width:480px;height:360px"></body>'});
+      body:'<script type="importmap">{"imports":{"@kubohiroya/turbowarp-runtime-adapter/extension":"/runtime.js"}}</script>' +
+        '<body style="position:relative;margin:0;width:480px;height:360px"></body>'});
+    if (url.href === 'https://lesson.test/runtime.js') return route.fulfill({contentType:'text/javascript',
+      path:fileURLToPath(import.meta.resolve('@kubohiroya/turbowarp-runtime-adapter/extension'))});
     if (url.origin === 'https://lesson.test' && /^\/[a-z-]+\.js$/.test(url.pathname)) {
       return route.fulfill({contentType:'text/javascript',
         path:fileURLToPath(new URL('../lib-module'+url.pathname,import.meta.url))});
@@ -92,6 +95,30 @@ try {
   assert.equal(await page.locator('img').count(),0);
   await page.evaluate(() => {window.released=false;window.view.dispose();window.resizeView();});
   assert.deepEqual(await page.evaluate(() => [window.released,window.boxes.at(-1)]),[true,null]);
+  // The parent keeps its logical dimensions when the stage changes its clipping frame.
+  await page.evaluate(async () => {
+    const {domHost} = await import('/renderer.js');
+    const {createChatView} = await import('/view.js');
+    document.body.dataset.guiStage = 'true';
+    const host = domHost({addOverlay: el => document.body.append(el),removeOverlay: el => el.remove()});
+    window.clipped = createChatView(host, 'clip');
+    window.clipped.show('bottom');
+  });
+  const chat = page.locator('[data-tw-chat-ui]');
+  const clip = value => page.evaluate(v => {
+    if (v === null) delete document.body.dataset.plusStageClip;
+    else document.body.dataset.plusStageClip = v;
+  }, value);
+  await clip('0.2890625 0 0.421875 1');
+  assert.deepEqual(await chat.boundingBox(), {x:138.75, y:180, width:202.5, height:180});
+  await clip('0 0.125 1 0.75');
+  assert.deepEqual(await chat.boundingBox(), {x:0, y:180, width:480, height:135});
+  await clip('0 0 0 0');
+  assert.equal(await chat.isVisible(), false);
+  await clip(null);
+  assert.deepEqual(await chat.boundingBox(), {x:0, y:180, width:480, height:180});
+  await page.evaluate(() => window.clipped.dispose());
+  assert.equal(await chat.count(), 0);
   assert.deepEqual(errors,[]);
 } finally {
   await browser.close();
